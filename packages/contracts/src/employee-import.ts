@@ -12,6 +12,24 @@ export const EMPLOYEE_IMPORT_CELL_MAX = 1000;
 export const EMPLOYEE_IMPORT_CODE_MAX = 40;
 export const EMPLOYEE_IMPORT_FULL_NAME_MAX = 120;
 
+/** Same rule as the employee form's official email: trimmed, lower-case, one valid address. */
+const ImportEmailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
+
+/** Email IDs cell values that mean "no email" (OQ-163), compared ignoring case. */
+export const EMPLOYEE_IMPORT_EMAIL_PLACEHOLDERS: readonly string[] = ['NA', 'N/A', '-', '--'];
+
+/** True when the Email IDs cell holds a placeholder instead of an address (OQ-163). */
+export function isEmailPlaceholder(value: string): boolean {
+  return EMPLOYEE_IMPORT_EMAIL_PLACEHOLDERS.includes(value.trim().toUpperCase());
+}
+
+/** The email as stored (trimmed, lower-case), or null when it is not exactly one valid address (OQ-163). */
+export function normalizeImportEmail(value: string): string | null {
+  const result = ImportEmailSchema.safeParse(value);
+
+  return result.success ? result.data : null;
+}
+
 /** File-level errors: same codes as the item import. */
 export const EMPLOYEE_IMPORT_FILE_ERROR_CODES = ITEM_IMPORT_FILE_ERROR_CODES;
 
