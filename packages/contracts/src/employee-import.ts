@@ -137,6 +137,18 @@ export const EmployeeImportPreviewResponse = EmployeeImportCheckResponse.extend(
 
 export type EmployeeImportPreviewResponse = z.infer<typeof EmployeeImportPreviewResponse>;
 
+/** Preview is multipart: the text fields next to the file arrive as strings, createUsers as "true" or "false". */
+export const EmployeeImportPreviewFields = z.object({
+  /** OQ-154 (a): every row goes to this company. */
+  companyId: z.uuid(),
+  createUsers: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+});
+
+export type EmployeeImportPreviewFields = z.infer<typeof EmployeeImportPreviewFields>;
+
 const uniqueRowNumbers = (rows: { rowNumber: number }[]) =>
   new Set(rows.map((row) => row.rowNumber)).size === rows.length;
 

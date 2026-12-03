@@ -10,7 +10,9 @@
 | Mapper | apps/api/src/hr/employees.mapper.ts |
 | Errors | apps/api/src/hr/hr-errors.ts; base common/errors/api-error.ts |
 | Excel import (API) | apps/api/src/items/import/ (xlsx-reader, import-sheet, import-matching, item-import.service/controller/errors) |
+| Excel import, employees (API) | apps/api/src/hr/import/ (employee-import-dates, -sheet, -matching, -errors, employee-import.service/controller); reads files with items/import/xlsx-reader.ts (dateCells option) |
 | Excel import (contract) | packages/contracts/src/item-import.ts |
+| Excel import, employees (contract) | packages/contracts/src/employee-import.ts |
 | Entity contract | packages/contracts/src/hr.ts; permissions.ts; index.ts |
 | Master codes (gapless) | apps/api/src/masters/code-series.ts |
 | Document numbers | apps/api/src/documents/document-number.ts |
@@ -20,4 +22,5 @@
 | Dates (IST) | apps/api/src/hr/hr-dates.ts |
 | Validation pipe | apps/api/src/common/pipes/zod-validation.pipe.ts |
 | Spec | apps/api/src/hr/employees.service.spec.ts + masters/test-harness.ts (PDEF-047) |
+| Spec, import service | apps/api/src/items/import/item-import.service.spec.ts; apps/api/src/hr/import/employee-import.service.spec.ts |
 | Module wiring | apps/api/src/hr/hr.module.ts |

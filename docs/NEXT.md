@@ -1,7 +1,7 @@
 # NEXT
-dev/G-14: 036a175 (docs, CI #124) + batch 4c-2a (date option on the xlsx reader, DOJ parser, employee sheet reader, row matching + specs; commit/CI to be recorded). Next: 4c-2b — employee-import-errors, employee-import.service + controller, hr.module wiring, EmployeeImportPreviewFields in contracts (multipart companyId + createUsers), specs, PATTERNS.md rows. No screens, no migration.
-Decisions: PD-056, PD-042, OQ-91, OQ-136, OQ-137, OQ-145, OQ-148, OQ-151–164. Open: OQ-165 (implausible DOJ years). Permission hr.employees.manage.
-4c-2a files: packages/contracts/src/employee-import.ts (+normalizeImportEmail, isEmailPlaceholder); apps/api/src/items/import/xlsx-reader.ts (+dateCells option, xlsx-reader.spec.ts); apps/api/src/hr/import/{employee-import-dates,employee-import-sheet,employee-import-matching}.ts + specs.
-4c-2b reads: 4c-2a files at their SHA; apps/api/src/items/import/{item-import.service,item-import.controller,item-import-errors}.ts + item-import.service.spec.ts (full); apps/api/src/hr/{employees.service,employee-users.service,employee-user-rules,hr-errors,hr-dates,hr.module}.ts; masters/{code-series,test-harness,scope}.ts; audit/audit.service.ts; auth/password.service.ts; apps/api/package.json (UNREAD).
-Then: 4d import screen.
+dev/G-14: 0600435 (4c-2a, CI #125) + batch 4c-2b (employee-import-errors, EmployeeImportPreviewFields in contracts, employee-import.service + controller, hr.module wiring, service spec, PATTERNS rows; commit/CI to be recorded). Then 4d: Employee import screen (apps/web). No migration in 4c.
+Decisions: PD-056, PD-042, OQ-91, OQ-136, OQ-137, OQ-145, OQ-148, OQ-151–165. No open OQ for 4c. Permission hr.employees.manage on the chosen company.
+4c-2b files: packages/contracts/src/employee-import.ts (+EmployeeImportPreviewFields); apps/api/src/hr/import/{employee-import-errors,employee-import.service,employee-import.controller}.ts + employee-import.service.spec.ts; apps/api/src/hr/hr.module.ts; docs/PATTERNS.md.
+API: POST employees/import/preview (multipart: file, companyId, createUsers "true"/"false") · POST employees/import/check · POST employees/import (commit; temporaryPassword when createUsers). Skipped rows: employeeNo and code null.
+4d reads (all UNREAD): apps/web/app/(app)/masters/items/import/* ; apps/web/app/(app)/hr/employees/* (list page, _components/employee-text.ts); apps/web/config/terminology.ts; how the web app calls the API for multipart upload (read the items import client first).
 On hold (do not touch): PO print (OQ-132), approval delegation (OQ-120/121), PDEF-048.
