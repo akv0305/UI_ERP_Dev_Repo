@@ -1,4 +1,4 @@
-# REGISTER — next free: PD-057 · CQ-133 · OQ-162 · PDEF-049 · CR-003
+# REGISTER — next free: PD-057 · CQ-133 · OQ-165 · PDEF-049 · CR-003
 
 ## Decisions
 
@@ -211,7 +211,7 @@
 | OQ-150 | Users screen for a linked user | CLOSED 19-11-2026 — (a): username, display name and email read-only there ("Change on the employee record"); API refuses changes for a linked user (LINKED_TO_EMPLOYEE); roles and active flag stay editable; Users list/detail show the employee code and Left (4b-2) |
 | OQ-151 | Employee import: file columns | CLOSED 24-11-2026 — owner ok, replaced by the client headings: S. No (ignored), EMP CODE → code*, Name of the Employee → fullName*, Designation, DOJ → dateOfJoining, Email IDs → officialEmail; Company from OQ-154; no Work location / Project / Site / DOL / Mobile columns |
 | OQ-152 | Employee import: rows whose Employee Code already exists | CLOSED 24-11-2026 — owner ok red, skipped (DUPLICATE_EXISTING); import only creates new employees, edits are done on screen. Same code twice in the file: red (DUPLICATE_IN_FILE) |
-| OQ-153 | Employee import: unmatched names and dates | CLOSED 24-11-2026 — owner ok for Designation (yellow), dates and email domain; Company / Project / Site matching not used (OQ-154) ; unmatched Company / Project / Site = red; unmatched Designation = yellow, imported without designation (no auto-create); dates accepted as Excel dates or DD-MM-YYYY / DD/MM/YYYY; wrong email domain = red (OQ-91) |
+| OQ-153 | Employee import: unmatched names and dates | CLOSED 24-11-2026 — owner ok for Designation (yellow), dates and email domain; Company / Project / Site matching not used (OQ-154); unmatched Designation = yellow, imported without designation (no auto-create); dates accepted as Excel dates or DD-MM-YYYY / DD/MM/YYYY (widened by OQ-157, OQ-162); wrong email domain = red (OQ-91) |
 | OQ-154 | Employee import: the file has no Company column | CLOSED 24-11-2026 — (a) the import screen has a Company dropdown (auto-selected when there is only one company, OQ-140); all rows in the file go to that company. Work location is left blank (OQ-138) |
 | OQ-155 | Import: same EMP CODE twice in the file | CLOSED 24-11-2026 — first kept, later copies red; compared ignoring case and spaces (OQ-136) |
 | OQ-156 | Import: Designation matching | CLOSED 24-11-2026 — normalised name vs active designations; none/inactive = yellow, imported without designation; no auto-create |
@@ -220,6 +220,9 @@
 | OQ-159 | Import: Create users | CLOSED 24-11-2026 — username = code; existing username/email red only when ticked; temp password per PD-029, forced change; no roles (OQ-148) |
 | OQ-160 | Import: limits and commit | CLOSED 24-11-2026 — 5 MB / 2,000 rows; header in first 10 rows (EMP CODE + Name of the Employee required); Ready + yellow rows in one transaction, EMP-000001 no gaps, audit per row; red skipped; no file stored (PD-042) |
 | OQ-161 | Import: scope | CLOSED 24-11-2026 — hr.employees.manage on the chosen company (COMPANY/GLOBAL, OQ-145); dropdown lists only those companies |
+| OQ-162 | Import: DOJ formats, wider (extends OQ-157) | CLOSED 03-12-2026 — owner option B: Excel date cells; day-first text DD-MM-YYYY / DD/MM/YYYY / DD.MM.YYYY; also two-digit years and month names such as 15-Mar-2022; anything else red (DATE_OF_JOINING_INVALID); future = yellow; month-first is never guessed |
+| OQ-163 | Import: placeholder or several addresses in Email IDs | CLOSED 03-12-2026 — owner option A: NA, N/A, "-", "--" (case ignored) = blank, so no email and no email checks; a cell with several addresses = red EMAIL_INVALID, fixed in the grid |
+| OQ-164 | Import: two-digit year and month-name details | OPEN — recommended: two-digit year ≤ the current IST year's last two digits = 20yy, otherwise 19yy (a joining date in the future is only yellow); month names in English, first three letters or full name, case ignored ("Sept" accepted); day always first |
 
 ## Client questions
 
