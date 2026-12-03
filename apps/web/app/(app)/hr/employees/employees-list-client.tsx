@@ -102,9 +102,18 @@ export function EmployeesListClient({ data, query, canManage }: EmployeesListCli
         subtitle={t.subtitle}
         actions={
           canManage ? (
-            <Button type="button" onClick={() => list.router.push('/hr/employees/new')}>
-              {t.newEmployee}
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => list.router.push('/hr/employees/import')}
+              >
+                {terminology.employeeImport.openImport}
+              </Button>
+              <Button type="button" onClick={() => list.router.push('/hr/employees/new')}>
+                {t.newEmployee}
+              </Button>
+            </div>
           ) : undefined
         }
       />
