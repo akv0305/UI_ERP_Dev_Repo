@@ -571,6 +571,11 @@ export const terminology = {
     optionsUnavailable: 'Companies, designations and projects could not be loaded.',
     noCompanies: 'There is no active company where you can add employees.',
     apiErrors: {
+      IMPORT_HEADER_NOT_FOUND:
+        'The header row was not found in the first 10 rows. It needs the columns EMP CODE and Name of the Employee.',
+      IMPORT_NO_ROWS: 'The sheet has no employee rows.',
+      IMPORT_TOO_MANY_ROWS:
+        'The file has more than 2,000 employee rows. Split it into smaller files.',
       DUPLICATE_EMPLOYEE_CODE: 'Another employee already has this employee code.',
       DUPLICATE_EMAIL: 'Another employee already has this official email.',
       INVALID_COMPANY: 'The company is inactive or you cannot add employees for it.',

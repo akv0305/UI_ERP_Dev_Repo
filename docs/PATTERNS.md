@@ -4,7 +4,7 @@
 | List screen | apps/web/app/(app)/hr/designations/ (page.tsx container, designations-list-client.tsx, designation-dialog.tsx) |
 | Form / new / detail | apps/web/app/(app)/hr/employees/employee-form.tsx, new/page.tsx, [id]/page.tsx |
 | Screen wording | hr/employees/_components/employee-text.ts + apps/web/config/terminology.ts |
-| Import screen | apps/web/app/(app)/masters/items/import/item-import-client.tsx |
+| Import screen | apps/web/app/(app)/masters/items/import/item-import-client.tsx; employees: apps/web/app/(app)/hr/employees/import/employee-import-client.tsx |
 | Controller | apps/api/src/hr/employees.controller.ts |
 | Service | apps/api/src/hr/employees.service.ts |
 | Mapper | apps/api/src/hr/employees.mapper.ts |
