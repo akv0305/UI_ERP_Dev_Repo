@@ -7,6 +7,7 @@ import {
   SaveApprovalWorkflowRequest,
   compareAmounts,
   type ApprovalAmountBasis,
+  type ApprovalDocumentType,
   type ApprovalRoleSummary,
   type ApprovalWorkflowResponse,
   type IndentScopeSummary,
@@ -102,15 +103,21 @@ function validateRows(rows: readonly LevelRow[]): Map<string, string> {
 
 export interface WorkflowFormProps {
   mode: WorkflowFormMode;
+  documentType: ApprovalDocumentType;
   workflow?: ApprovalWorkflowResponse;
   roles: ApprovalRoleSummary[];
   /** Override mode: companies that have no override yet. */
   companies: IndentScopeSummary[];
 }
 
-export function WorkflowForm({ mode, workflow, roles, companies }: WorkflowFormProps) {
+export function WorkflowForm({
+  mode,
+  documentType,
+  workflow,
+  roles,
+  companies,
+}: WorkflowFormProps) {
   const router = useRouter();
-  const documentType = workflow?.documentType ?? 'PURCHASE_ORDER';
   const [rows, setRows] = useState<LevelRow[]>(() =>
     workflow === undefined
       ? [{ key: newKey(), roleId: '', minAmount: '0', makerCountsAsApproved: false }]
@@ -457,7 +464,9 @@ export function WorkflowForm({ mode, workflow, roles, companies }: WorkflowFormP
         <ApprovalBandsTable levels={previewLevels} />
       </section>
 
-      <p className="text-xs text-muted-foreground">{t.newVersionNotice}</p>
+      <p className="text-xs text-muted-foreground">
+        {documentType === 'BOQ' ? t.newVersionNoticeBoq : t.newVersionNotice}
+      </p>
       <div className="flex justify-end gap-2">
         <Button
           type="button"

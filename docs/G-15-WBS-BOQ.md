@@ -72,6 +72,14 @@ leaf elements, the WBS element carried on indent and purchase order lines, and a
   stand anywhere in the file; rows that are each other's parent are red (PARENT_CYCLE).
 - Screens: `/planning/wbs-templates/[id]/import`, `/planning/wbs/import?projectId=`.
 - BoQ import headings (proposed, CQ-133): WBS Code | Item Code | Quantity | Rate | Remarks.
+- BoQ import API (`apps/api/src/boq/import/`): POST `boq/import/preview`, `boq/import/check`, `boq/import`;
+  body carries projectId; planning.boq.manage on the project. Contract `boq-import.ts`. WBS Code, Item Code
+  and Quantity columns required. 5 MB / 2,000 rows. Into the DRAFT / REJECTED revision; revision 0 is created
+  when the project has none; refused while SUBMITTED, or when approved without a new revision. A blank rate
+  is the only yellow code (saved as 0).
+- Screen: `/planning/boq/import?projectId=`.
+- BoQ screen `/planning/boq?projectId=&view=approved|draft`. Its pick lists: GET `boq/projects`,
+  `boq/item-options`, `projects/:projectId/boq/wbs` (BoQ permissions only).
 
 ## Permissions
 | Code | Scope |
@@ -85,7 +93,7 @@ Breakdown of 2, 3, 5 and 6 is proposed; each prompt's own text is binding.
 - [x] 1. Design docs; WBS schema, contracts, permissions, API (no screens)
 - [x] 2. WBS and WBS Template screens; WBS import (no schema change)
 - [x] 3. BoQ backend: schema, revisions, approval ladder, in-use checks
-- [ ] 4. BoQ screens and BoQ import
+- [x] 4. BoQ screens and BoQ import
 - [ ] 5. WBS on indent / direct-PO lines, budget warning, remaining in-use checks
 - [ ] 6. Planning view (PD-005)
 
@@ -190,3 +198,14 @@ For prompt 4:
 - Home shows no BoQ rows yet, and a BoQ notification opens nothing (there is no BoQ page).
 - The Approval matrix screen can show and edit a BOQ workflow but cannot create the first one; its
   "override / all companies" logic does not look at the document type.
+
+Prompt 4:
+- Three read endpoints added to the BoQ API (projects, item options, WBS tree): the existing ones need WBS or
+  indent permissions, which a BoQ user may not have.
+- The PO approval route panel and actions do not work unchanged with a BoQ, so they were copied into
+  `planning/boq/_components/`; PO files are untouched (their text helpers are imported).
+- Approval matrix: a Document dropdown on the new / override page and a "Set up BoQ workflow" button;
+  "all companies" and overrides are now worked out per document.
+- Import also refuses an approved BoQ with no open revision (create the new revision first).
+- A rejected revision can be imported into, as its lines are editable. Status shows Rejected.
+- Home rows and the notification link for BoQ were not in the prompt 4 text: still not built.

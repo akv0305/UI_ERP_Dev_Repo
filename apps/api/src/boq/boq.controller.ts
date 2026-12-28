@@ -8,12 +8,14 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import {
   AddBoqLineRequest,
   ApproveBoqRequest,
   CreateBoqDraftRequest,
+  IndentItemOptionsQuery,
   ReassignApproverRequest,
   RejectBoqRequest,
   RouteToHigherRoleRequest,
@@ -21,13 +23,37 @@ import {
   UpdateBoqLineRequest,
   type ApprovalRouteResponse,
   type BoqRevisionResponse,
+  type IndentItemOptionsResponse,
   type ProjectBoqResponse,
+  type WbsProjectOptionsResponse,
+  type WbsTreeResponse,
 } from '@uie/contracts';
 import type { Request } from 'express';
 import { accessOf, actorIdOf } from '../auth/actor-id';
 import { RequirePermissions } from '../auth/auth.decorators';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { BoqService } from './boq.service';
+
+/** Pick lists of the BoQ screens; they need no Masters, Indent or WBS permission. */
+@Controller('boq')
+export class BoqLookupsController {
+  constructor(private readonly boq: BoqService) {}
+
+  @Get('projects')
+  @RequirePermissions('planning.boq.view')
+  projects(@Req() request: Request): Promise<WbsProjectOptionsResponse> {
+    return this.boq.projectOptions(accessOf(request));
+  }
+
+  /** Same shape as the indent item picker: approved, active items. */
+  @Get('item-options')
+  @RequirePermissions('planning.boq.manage')
+  itemOptions(
+    @Query(new ZodValidationPipe(IndentItemOptionsQuery)) query: IndentItemOptionsQuery,
+  ): Promise<IndentItemOptionsResponse> {
+    return this.boq.itemOptions(query);
+  }
+}
 
 /** The BoQ of one project; the service checks the permission against that project. */
 @Controller('projects/:projectId/boq')
@@ -41,6 +67,16 @@ export class ProjectBoqController {
     @Req() request: Request,
   ): Promise<ProjectBoqResponse> {
     return this.boq.forProject(projectId, accessOf(request));
+  }
+
+  /** The project's WBS, for the BoQ tree. */
+  @Get('wbs')
+  @RequirePermissions('planning.boq.view')
+  wbs(
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Req() request: Request,
+  ): Promise<WbsTreeResponse> {
+    return this.boq.wbsTree(projectId, accessOf(request));
   }
 
   @Post('draft')

@@ -8,15 +8,20 @@ import {
   type ApproveBoqRequest,
   type BoqRevisionResponse,
   type CreateBoqDraftRequest,
+  type IndentItemOptionsQuery,
+  type IndentItemOptionsResponse,
   type ProjectBoqResponse,
   type ReassignApproverRequest,
   type RejectBoqRequest,
   type RouteToHigherRoleRequest,
   type SubmitBoqRequest,
   type UpdateBoqLineRequest,
+  type WbsProjectOptionsResponse,
+  type WbsTreeResponse,
 } from '@uie/contracts';
 import type { AccessContext } from '../access/access-context';
 import { AuditService } from '../audit/audit.service';
+import { codeLabel } from '../auth/auth.mapper';
 import { parentInactive } from '../masters/hierarchy-errors';
 import { isUniqueViolation, notFound, sameSnapshot } from '../masters/master-helpers';
 import {
@@ -25,6 +30,7 @@ import {
   canManage,
   canSee,
   forbidden,
+  idFilter,
   type EntityPermissions,
 } from '../masters/scope';
 import { PrismaService } from '../prisma/prisma.service';
@@ -32,6 +38,7 @@ import type { Tx } from '../purchase-order-approvals/approval-steps';
 import { isAdministrator } from '../purchase-orders/purchase-order-rules';
 import { formatScaled, toScaled } from '../quotations/quotation-math';
 import { lockTree } from '../wbs/wbs-nodes.service';
+import { inTreeOrder, toWbsNodeResponse } from '../wbs/wbs.mapper';
 import { BoqApprovalsService } from './boq-approvals.service';
 import {
   duplicateBoqLine,
@@ -58,6 +65,7 @@ export const BOQ_PERMISSIONS: EntityPermissions = {
 };
 
 const ENTITY = 'BoQ';
+const ITEM_OPTION_LIMIT = 50;
 const NOT_EDITABLE = 'Lines can be changed only while the BoQ is a draft or rejected.';
 const NOT_AWAITING = 'This BoQ is not waiting for approval.';
 const CHANGED_BY_SOMEONE_ELSE = 'This BoQ was changed by someone else. Reload and try again.';
@@ -76,6 +84,79 @@ export class BoqService {
     private readonly audit: AuditService,
     private readonly approvals: BoqApprovalsService,
   ) {}
+
+  /** Active projects (of active companies) whose BoQ the user may view or manage. */
+  async projectOptions(access: AccessContext): Promise<WbsProjectOptionsResponse> {
+    const covered = await access.accessibleProjectIds([
+      BOQ_PERMISSIONS.view,
+      BOQ_PERMISSIONS.manage,
+    ]);
+    const projects = await this.prisma.project.findMany({
+      where: { id: idFilter(covered), isActive: true, company: { isActive: true } },
+      orderBy: [{ code: 'asc' }, { id: 'asc' }],
+      select: { id: true, code: true, name: true, companyId: true },
+    });
+
+    return {
+      items: projects.map((project) => ({
+        id: project.id,
+        label: codeLabel(project.code, project.name),
+        companyId: project.companyId,
+      })),
+    };
+  }
+
+  /** Approved, active items for the line picker, as for indents (OQ-38). */
+  async itemOptions(query: IndentItemOptionsQuery): Promise<IndentItemOptionsResponse> {
+    const where: Prisma.ItemWhereInput = { status: 'APPROVED', isActive: true };
+
+    if (query.search !== undefined && query.search.length > 0) {
+      where.OR = [
+        { code: { contains: query.search, mode: 'insensitive' } },
+        { description: { contains: query.search, mode: 'insensitive' } },
+        { size: { contains: query.search, mode: 'insensitive' } },
+      ];
+    }
+
+    const items = await this.prisma.item.findMany({
+      where,
+      orderBy: [{ code: 'asc' }, { id: 'asc' }],
+      take: ITEM_OPTION_LIMIT,
+      select: {
+        id: true,
+        code: true,
+        description: true,
+        size: true,
+        unit: { select: { code: true, decimalPlaces: true } },
+      },
+    });
+
+    return {
+      items: items.map((item) => ({
+        id: item.id,
+        label: codeLabel(
+          item.code,
+          item.size === null ? item.description : `${item.description}, ${item.size}`,
+        ),
+        unitCode: item.unit.code,
+        decimalPlaces: item.unit.decimalPlaces,
+      })),
+    };
+  }
+
+  /** The WBS of a project for the BoQ screen, under the BoQ permissions. */
+  async wbsTree(projectId: string, access: AccessContext): Promise<WbsTreeResponse> {
+    const project = await this.requireProject(projectId);
+
+    assertVisible(access, BOQ_PERMISSIONS, targetOf(project), 'Project');
+
+    const nodes = await this.prisma.wbsNode.findMany({ where: { projectId } });
+
+    return {
+      items: inTreeOrder(nodes).map(toWbsNodeResponse),
+      canManage: canManage(access, BOQ_PERMISSIONS, targetOf(project)),
+    };
+  }
 
   /** The latest approved revision and the open one. */
   async forProject(projectId: string, access: AccessContext): Promise<ProjectBoqResponse> {

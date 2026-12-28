@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { terminology } from '@/config/terminology';
 import { apiGet } from '@/lib/api/server';
 import { getCurrentPermissions } from '@/lib/auth/permissions';
-import { editPath } from './_components/approval-matrix-text';
+import { editPath, newWorkflowPath } from './_components/approval-matrix-text';
 import { WorkflowCard } from './_components/workflow-card';
 
 export default async function ApprovalMatrixPage() {
@@ -28,7 +28,12 @@ export default async function ApprovalMatrixPage() {
 
   const canManage = permissions.includes('administration.approvalMatrix.manage');
   const workflows = result.data.items;
-  const hasAllCompanies = workflows.some((workflow) => workflow.company === null);
+  const hasAllCompanies = workflows.some(
+    (workflow) => workflow.documentType === 'PURCHASE_ORDER' && workflow.company === null,
+  );
+  const hasBoq = workflows.some(
+    (workflow) => workflow.documentType === 'BOQ' && workflow.company === null,
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -37,9 +42,16 @@ export default async function ApprovalMatrixPage() {
         subtitle={t.subtitle}
         actions={
           canManage ? (
-            <Button asChild>
-              <Link href={editPath()}>{hasAllCompanies ? t.addOverride : t.setUp}</Link>
-            </Button>
+            <>
+              {hasBoq ? null : (
+                <Button asChild variant="outline">
+                  <Link href={newWorkflowPath('BOQ')}>{t.setUpBoq}</Link>
+                </Button>
+              )}
+              <Button asChild>
+                <Link href={editPath()}>{hasAllCompanies ? t.addOverride : t.setUp}</Link>
+              </Button>
+            </>
           ) : undefined
         }
       />

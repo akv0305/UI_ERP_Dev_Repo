@@ -1,12 +1,20 @@
-import { ApprovalWorkflowFormOptionsResponse, ApprovalWorkflowListResponse } from '@uie/contracts';
+import {
+  ApprovalDocumentType,
+  ApprovalWorkflowFormOptionsResponse,
+  ApprovalWorkflowListResponse,
+} from '@uie/contracts';
 import { ErrorState, NotAuthorised, PageHeader } from '@/components/erp';
 import { terminology } from '@/config/terminology';
 import { apiGet } from '@/lib/api/server';
 import { requirePermission } from '@/lib/auth/require-permission';
 import { scopeLabel } from '../_components/approval-matrix-text';
+import { DocumentTypeSelect } from '../_components/document-type-select';
 import { WorkflowForm, type WorkflowFormMode } from '../workflow-form';
 
-type SearchParams = Promise<{ workflowId?: string | string[] }>;
+type SearchParams = Promise<{
+  workflowId?: string | string[];
+  documentType?: string | string[];
+}>;
 
 export default async function EditApprovalWorkflowPage({
   searchParams,
@@ -48,16 +56,26 @@ export default async function EditApprovalWorkflowPage({
     return <ErrorState description={t.notCurrent} />;
   }
 
-  const hasAllCompanies = current.some((item) => item.company === null);
+  const requested = ApprovalDocumentType.safeParse(params.documentType);
+  const documentType =
+    workflow?.documentType ?? (requested.success ? requested.data : 'PURCHASE_ORDER');
+  // "All companies" and overrides are separate for each document.
+  const sameDocument = current.filter((item) => item.documentType === documentType);
+  const hasAllCompanies = sameDocument.some((item) => item.company === null);
   const mode: WorkflowFormMode =
     workflow !== undefined ? 'edit' : hasAllCompanies ? 'override' : 'all';
   const taken = new Set(
-    current.flatMap((item) => (item.company === null ? [] : [item.company.id])),
+    sameDocument.flatMap((item) => (item.company === null ? [] : [item.company.id])),
   );
   const freeCompanies = options.data.companies.filter((company) => !taken.has(company.id));
 
   if (mode === 'override' && freeCompanies.length === 0) {
-    return <ErrorState description={t.noCompaniesLeft} />;
+    return (
+      <div className="flex flex-col gap-4">
+        <DocumentTypeSelect value={documentType} />
+        <ErrorState description={t.noCompaniesLeft} />
+      </div>
+    );
   }
 
   const title = mode === 'edit' ? t.editTitle : mode === 'all' ? t.newTitle : t.newOverrideTitle;
@@ -69,7 +87,10 @@ export default async function EditApprovalWorkflowPage({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={title} subtitle={subtitle} />
+      {mode === 'edit' ? null : <DocumentTypeSelect value={documentType} />}
       <WorkflowForm
+        key={documentType}
+        documentType={documentType}
         mode={mode}
         workflow={workflow}
         roles={options.data.roles}

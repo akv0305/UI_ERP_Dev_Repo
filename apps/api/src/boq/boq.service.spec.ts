@@ -383,3 +383,25 @@ describe('BoqService approval', () => {
     ).resolves.toBe('FORBIDDEN');
   });
 });
+
+describe('BoqService lookups', () => {
+  const viewer = () => scopedAccess('PROJECT', { projectId: PROJECT_ID }, ['planning.boq.view']);
+
+  it('gives the WBS of a project to a BoQ viewer, without manage rights', async () => {
+    const { prisma, service } = setup();
+
+    await expect(service.wbsTree(PROJECT_ID, viewer())).resolves.toEqual({
+      items: [],
+      canManage: false,
+    });
+    expect(prisma.wbsNode.findMany).toHaveBeenCalledWith({ where: { projectId: PROJECT_ID } });
+  });
+
+  it('hides the WBS of a project outside the BoQ scope', async () => {
+    const { prisma, service } = setup();
+    const other = scopedAccess('PROJECT', { projectId: COMPANY_ID }, ['planning.boq.view']);
+
+    await expect(codeOf(service.wbsTree(PROJECT_ID, other))).resolves.toBe('NOT_FOUND');
+    expect(prisma.wbsNode.findMany).not.toHaveBeenCalled();
+  });
+});
