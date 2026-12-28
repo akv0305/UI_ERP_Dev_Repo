@@ -53,6 +53,12 @@ leaf elements, the WBS element carried on indent and purchase order lines, and a
 - WBS import headings: ERP WBS Code | Parent WBS Code | WBS Level | Element Name / Execution Description |
   Account Head / Ledger Group | Cost Type Category | Indian Statutory / Schedule Classification.
   Parent blank or "None" = level 1. File errors are RED, fixable in the file or the grid + "Check again" (W-7).
+- WBS import API (`apps/api/src/wbs/import/`): POST `wbs/import/preview`, `wbs/import/check`, `wbs/import`;
+  body carries templateId OR projectId; target must be active and have no element; manage permission of
+  the target. Contract `wbs-import.ts`. ERP WBS Code, Parent WBS Code and Element Name columns required.
+  5 MB / 2,000 rows. Every rule is RED today (no yellow code). A row under a red row is red. Parents may
+  stand anywhere in the file; rows that are each other's parent are red (PARENT_CYCLE).
+- Screens: `/planning/wbs-templates/[id]/import`, `/planning/wbs/import?projectId=`.
 - BoQ import headings (proposed, CQ-133): WBS Code | Item Code | Quantity | Rate | Remarks.
 
 ## Permissions
@@ -65,7 +71,7 @@ leaf elements, the WBS element carried on indent and purchase order lines, and a
 ## Prompt plan
 Breakdown of 2, 3, 5 and 6 is proposed; each prompt's own text is binding.
 - [x] 1. Design docs; WBS schema, contracts, permissions, API (no screens)
-- [ ] 2. WBS and WBS Template screens; WBS import
+- [x] 2. WBS and WBS Template screens; WBS import (no schema change)
 - [ ] 3. BoQ backend: schema, revisions, approval ladder, in-use checks
 - [ ] 4. BoQ screens and BoQ import
 - [ ] 5. WBS on indent / direct-PO lines, budget warning, remaining in-use checks
@@ -124,7 +130,7 @@ Read on dev/G-15 before prompt 1 (at d3b1d73).
 
 ### Navigation and permission groups
 - `apps/web/config/navigation.ts` group `planning`: `wbs` (/planning/wbs, planning.wbs.view), `wbsTemplates`
-  (/planning/wbs-templates, planning.wbsTemplates.view). Both pages are `PendingScreen` placeholders.
+  (/planning/wbs-templates, planning.wbsTemplates.view).
 - `apps/web/lib/permission-groups.ts` builds rows from navigation (`<screen>.view/.manage/.approve`);
   `permission-groups.test.ts` requires every code in `ALL_PERMISSIONS` exactly once.
 
@@ -141,3 +147,15 @@ Prompt 1:
   (PARENT_INACTIVE, as PD-034). A template is deactivated as a whole; its elements are not touched.
 - Second menu entry "WBS Templates" with a placeholder page: needed because permission rows come from navigation.
 - Screen wording for the new error codes and audit field names is left to prompt 2.
+
+Prompt 2:
+- Added `GET /api/wbs/projects` (planning.wbs.view): active projects for the Project WBS dropdown. The Projects
+  master API needs masters permissions, so it could not be used.
+- Project chosen by a dropdown on the screen (`?projectId=`), auto-chosen when there is only one, as the indent
+  form does. The top-bar context is not used (indent screens do not use it either).
+- Import routes have no route permission: it depends on the target, so the service checks it.
+- The parent column is required in the file (without it every row would become level 1).
+- Unknown parent codes are listed above the grid; corrected by typing in the grid (no pick list).
+- Expand / collapse rules are in `apps/web/lib/wbs-tree.ts` (web tests run from lib); the tree component is in
+  `app/(app)/planning/_components/`.
+- "Copy from template" lists the first 100 active templates by name.

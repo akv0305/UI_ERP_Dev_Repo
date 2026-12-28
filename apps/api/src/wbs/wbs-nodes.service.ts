@@ -6,11 +6,13 @@ import {
   type CreateWbsNodeRequest,
   type UpdateWbsNodeRequest,
   type WbsNodeResponse,
+  type WbsProjectOptionsResponse,
   type WbsTreeResponse,
 } from '@uie/contracts';
 import type { AccessContext } from '../access/access-context';
 import { auditActionFor } from '../audit/audit-action';
 import { AuditService } from '../audit/audit.service';
+import { codeLabel } from '../auth/auth.mapper';
 import { hasActiveChildren, parentInactive } from '../masters/hierarchy-errors';
 import {
   assertCodeUnchanged,
@@ -18,7 +20,7 @@ import {
   notFound,
   sameSnapshot,
 } from '../masters/master-helpers';
-import { assertManageable, assertVisible, canManage } from '../masters/scope';
+import { assertManageable, assertVisible, canManage, idFilter } from '../masters/scope';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   assertCanManageWbsTemplates,
@@ -34,7 +36,7 @@ const ENTITY = 'WBS element';
 /** A WBS tree belongs to a template or to a project, never both. */
 export type WbsOwnerRef = { templateId: string } | { projectId: string };
 
-interface WbsOwner {
+export interface WbsOwner {
   /** Filter and foreign key of this tree's nodes. */
   key: WbsOwnerRef;
   kind: 'template' | 'project';
@@ -49,7 +51,7 @@ interface WbsOwner {
  * Serialises writes to one tree until the transaction ends, so the checks made inside it (empty
  * project, active children, parent state) cannot be overtaken by a concurrent save.
  */
-async function lockTree(tx: Pick<Prisma.TransactionClient, '$executeRaw'>, ownerId: string) {
+export async function lockTree(tx: Pick<Prisma.TransactionClient, '$executeRaw'>, ownerId: string) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`wbs:${ownerId}`})::bigint)`;
 }
 
@@ -59,6 +61,27 @@ export class WbsNodesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {}
+
+  /** Active projects (of active companies) whose WBS the user may view or manage. */
+  async projectOptions(access: AccessContext): Promise<WbsProjectOptionsResponse> {
+    const covered = await access.accessibleProjectIds([
+      PROJECT_WBS_PERMISSIONS.view,
+      PROJECT_WBS_PERMISSIONS.manage,
+    ]);
+    const projects = await this.prisma.project.findMany({
+      where: { id: idFilter(covered), isActive: true, company: { isActive: true } },
+      orderBy: [{ code: 'asc' }, { id: 'asc' }],
+      select: { id: true, code: true, name: true, companyId: true },
+    });
+
+    return {
+      items: projects.map((project) => ({
+        id: project.id,
+        label: codeLabel(project.code, project.name),
+        companyId: project.companyId,
+      })),
+    };
+  }
 
   async tree(ref: WbsOwnerRef, access: AccessContext): Promise<WbsTreeResponse> {
     const owner = await this.requireOwner(ref, access, 'view');
@@ -410,7 +433,7 @@ export class WbsNodesService {
   }
 
   /** Templates: GLOBAL-shared permissions. Projects: 404 out of scope, 403 view-only. */
-  private async requireOwner(
+  async requireOwner(
     ref: WbsOwnerRef,
     access: AccessContext,
     mode: 'view' | 'manage',

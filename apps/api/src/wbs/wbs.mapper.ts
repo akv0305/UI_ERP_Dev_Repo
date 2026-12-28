@@ -41,7 +41,9 @@ export function toWbsNodeResponse(node: WbsNode): WbsNodeResponse {
   };
 }
 
-export function toWbsNodeAuditSnapshot(node: WbsNode): Record<string, unknown> {
+export function toWbsNodeAuditSnapshot(
+  node: Omit<WbsNode, 'id' | 'createdAt' | 'updatedAt' | 'createdById' | 'updatedById'>,
+): Record<string, unknown> {
   return {
     templateId: node.templateId,
     projectId: node.projectId,

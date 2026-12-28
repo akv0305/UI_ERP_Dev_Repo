@@ -391,3 +391,23 @@ describe('inTreeOrder', () => {
     expect(inTreeOrder(nodes).map((node) => node.id)).toEqual(['first', 'a', 'a1', 'a2', 'b']);
   });
 });
+
+describe('WbsNodesService.projectOptions', () => {
+  it('lists active projects within the WBS access of the user', async () => {
+    const { prisma, service } = setup();
+    const findMany = jest.fn(async () => [
+      { id: PROJECT_ID, code: 'P1', name: 'Metro', companyId: COMPANY_ID },
+    ]);
+    Object.assign(prisma.project, { findMany });
+    const access = scopedAccess('PROJECT', { projectId: PROJECT_ID }, ['planning.wbs.view']);
+
+    const result = await service.projectOptions(access);
+
+    expect(result.items).toEqual([expect.objectContaining({ id: PROJECT_ID })]);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: [PROJECT_ID] }, isActive: true, company: { isActive: true } },
+      }),
+    );
+  });
+});

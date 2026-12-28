@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ContextProjectOption } from './access';
 import { normalizeText } from './items';
 import { MasterListQueryBase } from './masters';
 import { OptionalText } from './validators';
@@ -118,6 +119,11 @@ export const WbsTreeResponse = z.object({
 });
 
 export type WbsTreeResponse = z.infer<typeof WbsTreeResponse>;
+
+/** Active projects the user may view or manage the WBS of, for the Project WBS screen. */
+export const WbsProjectOptionsResponse = z.object({ items: z.array(ContextProjectOption) });
+
+export type WbsProjectOptionsResponse = z.infer<typeof WbsProjectOptionsResponse>;
 
 /** Copies the ACTIVE nodes of a template to a project that has no WBS nodes yet (W-2). */
 export const CopyWbsTemplateRequest = z.object({ templateId: z.uuid() });

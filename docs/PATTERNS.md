@@ -25,3 +25,5 @@
 | Spec, import service | apps/api/src/items/import/item-import.service.spec.ts; apps/api/src/hr/import/employee-import.service.spec.ts |
 | Module wiring | apps/api/src/hr/hr.module.ts |
 | Tree master (parent/children), copy from template | apps/api/src/wbs/ (wbs-nodes.service.ts + spec, inTreeOrder in wbs.mapper.ts) |
+| Tree screen (expand/collapse, node dialog) | apps/web/app/(app)/planning/_components/wbs-tree-table.tsx, wbs-node-dialog.tsx; apps/web/lib/wbs-tree.ts |
+| Excel import, hierarchy (API + screen) | apps/api/src/wbs/import/; packages/contracts/src/wbs-import.ts; apps/web/app/(app)/planning/_components/wbs-import-client.tsx |
