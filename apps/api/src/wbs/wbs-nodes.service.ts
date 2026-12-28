@@ -28,7 +28,14 @@ import {
   canManageWbsTemplates,
   PROJECT_WBS_PERMISSIONS,
 } from './wbs-access';
-import { guardWbsCode, invalidWbsParent, wbsInUse, wbsMaxLevel, wbsNotEmpty } from './wbs-errors';
+import {
+  guardWbsCode,
+  invalidWbsParent,
+  wbsInUse,
+  wbsMaxLevel,
+  wbsNotEmpty,
+  wbsUsedByDocuments,
+} from './wbs-errors';
 import { inTreeOrder, toWbsNodeAuditSnapshot, toWbsNodeResponse } from './wbs.mapper';
 
 const ENTITY = 'WBS element';
@@ -370,7 +377,7 @@ export class WbsNodesService {
 
     await this.assertNoBoqLines(tx, node.id);
 
-    // G-15 prompt 5: in-use check (open indent lines, PO lines on this element)
+    await this.assertNoOpenDocumentLines(tx, node.id);
   }
 
   private async assertCanReactivate(
@@ -391,6 +398,30 @@ export class WbsNodesService {
 
       // The parent may have been given BoQ lines while this child was inactive (leaf rule, W-3).
       await this.assertNoBoqLines(tx, parent.id);
+    }
+  }
+
+  /** Lines of indents not cancelled, or of purchase orders not cancelled or superseded. */
+  private async assertNoOpenDocumentLines(
+    tx: Prisma.TransactionClient,
+    nodeId: string,
+  ): Promise<void> {
+    const used = await tx.wbsNode.count({
+      where: {
+        id: nodeId,
+        OR: [
+          { indentLines: { some: { indent: { status: { not: 'CANCELLED' } } } } },
+          {
+            purchaseOrderLines: {
+              some: { purchaseOrder: { status: { notIn: ['CANCELLED', 'SUPERSEDED'] } } },
+            },
+          },
+        ],
+      },
+    });
+
+    if (used > 0) {
+      throw wbsUsedByDocuments();
     }
   }
 

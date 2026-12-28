@@ -53,3 +53,20 @@ export function invalidPurchaseOrderLines(message: string): ApiError {
 export function invalidPurchaseOrderDate(message: string): ApiError {
   return new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_DATE', message);
 }
+
+/** The project has an approved BoQ (W-6). */
+export function purchaseOrderWbsRequired(lineNo: number): ApiError {
+  return new ApiError(
+    HttpStatus.BAD_REQUEST,
+    'WBS_REQUIRED',
+    `Line ${lineNo}: choose the WBS element (the project has an approved BoQ)`,
+  );
+}
+
+export function purchaseOrderInvalidWbs(lineNo: number): ApiError {
+  return new ApiError(
+    HttpStatus.BAD_REQUEST,
+    'INVALID_WBS_NODE',
+    `Line ${lineNo}: choose an active WBS element of this project that has no active child elements`,
+  );
+}

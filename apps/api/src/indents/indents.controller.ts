@@ -13,6 +13,10 @@ import {
 } from '@nestjs/common';
 import {
   ApproveIndentRequest,
+  BudgetRequest,
+  WbsLeafOptionsQuery,
+  type BudgetResponse,
+  type WbsLeafOptionsResponse,
   CancelIndentRequest,
   CreateIndentRequest,
   IndentItemOptionsQuery,
@@ -49,6 +53,25 @@ export class IndentsController {
   @RequirePermissions('purchase.indents.manage')
   formOptions(@Req() request: Request): Promise<IndentFormOptionsResponse> {
     return this.indents.formOptions(accessOf(request));
+  }
+
+  @Get('wbs-options')
+  @RequirePermissions('purchase.indents.manage')
+  wbsOptions(
+    @Query(new ZodValidationPipe(WbsLeafOptionsQuery)) query: WbsLeafOptionsQuery,
+    @Req() request: Request,
+  ): Promise<WbsLeafOptionsResponse> {
+    return this.indents.wbsOptions(query.projectId, accessOf(request));
+  }
+
+  @Post('budget')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('purchase.indents.manage')
+  budget(
+    @Body(new ZodValidationPipe(BudgetRequest)) body: BudgetRequest,
+    @Req() request: Request,
+  ): Promise<BudgetResponse> {
+    return this.indents.budget(body, accessOf(request));
   }
 
   @Get('item-options')

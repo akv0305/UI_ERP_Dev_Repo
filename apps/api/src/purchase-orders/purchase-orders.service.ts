@@ -7,6 +7,8 @@ import {
   formatDocumentNumber,
   type ApprovalRouteResponse,
   type ApprovePurchaseOrderRequest,
+  type BudgetRequest,
+  type BudgetResponse,
   type CancelPurchaseOrderRequest,
   type CreatePurchaseOrderRequest,
   type PagedPurchaseOrdersResponse,
@@ -20,6 +22,7 @@ import {
   type RouteToHigherRoleRequest,
   type SubmitPurchaseOrderRequest,
   type UpdatePurchaseOrderRequest,
+  type WbsLeafOptionsResponse,
 } from '@uie/contracts';
 import type { AccessContext } from '../access/access-context';
 import { AuditService } from '../audit/audit.service';
@@ -30,6 +33,7 @@ import { isUniqueViolation, notFound, pageOf, toDateOnly } from '../masters/mast
 import { forbidden, idFilter } from '../masters/scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { PurchaseOrderApprovalsService } from '../purchase-order-approvals/purchase-order-approvals.service';
+import { assertLineWbs, assertProjectHasSite, budgetFor, wbsLeafOptions } from '../wbs/line-wbs';
 import {
   billingGstMissing,
   duplicatePurchaseOrder,
@@ -44,6 +48,8 @@ import {
   invalidPurchaseOrderVendor,
   invalidPurchaseOrderVendorContact,
   invalidPurchaseOrderVendorGst,
+  purchaseOrderInvalidWbs,
+  purchaseOrderWbsRequired,
 } from './purchase-order-errors';
 import { pricePurchaseOrder, taxTypeFor, type PricedPurchaseOrder } from './purchase-order-math';
 import {
@@ -82,6 +88,8 @@ const TAX_CHANGED =
 
 type Tx = Prisma.TransactionClient;
 
+const WBS_ERRORS = { required: purchaseOrderWbsRequired, invalid: purchaseOrderInvalidWbs };
+
 const comparisonSelect = {
   id: true,
   status: true,
@@ -90,7 +98,11 @@ const comparisonSelect = {
   projectId: true,
   siteId: true,
   lines: {
-    select: { id: true, selectedVendorId: true, enquiryLine: { select: { itemId: true } } },
+    select: {
+      id: true,
+      selectedVendorId: true,
+      enquiryLine: { select: { itemId: true, indentLine: { select: { wbsNodeId: true } } } },
+    },
   },
 } satisfies Prisma.ComparisonSelect;
 
@@ -129,7 +141,9 @@ const NO_SAVED_CHOICES: SavedChoices = {
 interface PreparedPurchaseOrder {
   billingGstRegistrationId: string;
   taxType: PurchaseOrderTaxType;
-  priced: PricedPurchaseOrder;
+  priced: Omit<PricedPurchaseOrder, 'lines'> & {
+    lines: (PricedPurchaseOrder['lines'][number] & { wbsNodeId: string | null })[];
+  };
 }
 
 function dateOnly(isoDate: string): Date {
@@ -194,6 +208,7 @@ function storedRequestOf(purchaseOrder: PurchaseOrderWithDetails): UpdatePurchas
     remarks: purchaseOrder.remarks,
     lines: purchaseOrder.lines.map((line) => ({
       itemId: line.itemId,
+      wbsNodeId: line.wbsNodeId,
       comparisonLineId: line.comparisonLineId,
       quantity: line.quantity.toFixed(3),
       rate: line.rate.toFixed(4),
@@ -294,10 +309,41 @@ export class PurchaseOrdersService {
   ): Promise<PurchaseOrderDetailResponse> {
     const purchaseOrder = await this.requireVisible(id, access, viewerId);
 
+    const dead = ['CANCELLED', 'SUPERSEDED'].includes(purchaseOrder.status);
+    const { items } = await budgetFor(
+      this.prisma,
+      purchaseOrder.projectId,
+      dead ? [] : purchaseOrder.lines,
+      purchaseOrder.id,
+    );
+
     return toPurchaseOrderDetailResponse(
       purchaseOrder,
       purchaseOrderFlagsFor(access, purchaseOrder),
+      items,
     );
+  }
+
+  /** WBS leaf picker of the direct purchase order form. */
+  async wbsOptions(projectId: string, access: AccessContext): Promise<WbsLeafOptionsResponse> {
+    await assertProjectHasSite(
+      this.prisma,
+      projectId,
+      await access.accessibleSiteIds(PURCHASE_ORDER_MANAGE),
+    );
+
+    return wbsLeafOptions(this.prisma, projectId);
+  }
+
+  /** Budget figures for the lines on the purchase order form (warning only, W-4). */
+  async budget(request: BudgetRequest, access: AccessContext): Promise<BudgetResponse> {
+    await assertProjectHasSite(
+      this.prisma,
+      request.projectId,
+      await access.accessibleSiteIds(PURCHASE_ORDER_MANAGE),
+    );
+
+    return budgetFor(this.prisma, request.projectId, request.lines, request.excludeId);
   }
 
   async create(
@@ -325,6 +371,11 @@ export class PurchaseOrdersService {
 
     const created = await this.guardDuplicate(() =>
       this.prisma.$transaction(async (tx) => {
+        // A comparison PO takes the element from the indent line; only a direct PO chooses it.
+        if (scope.comparison === null) {
+          await assertLineWbs(tx, scope.projectId, request.lines, WBS_ERRORS);
+        }
+
         const purchaseOrder = await tx.purchaseOrder.create({
           data: {
             source: request.source,
@@ -387,6 +438,10 @@ export class PurchaseOrdersService {
       access,
       () => Promise.resolve(headerData(request, prepared)),
       async (tx) => {
+        if (scope.comparison === null) {
+          await assertLineWbs(tx, scope.projectId, request.lines, WBS_ERRORS);
+        }
+
         await tx.purchaseOrderLine.deleteMany({ where: { purchaseOrderId: id } });
         await tx.purchaseOrderLine.createMany({
           data: prepared.priced.lines.map((line) => ({ ...line, purchaseOrderId: id })),
@@ -865,7 +920,23 @@ export class PurchaseOrdersService {
       throw invalidPurchaseOrderLines(result.problem);
     }
 
-    return { billingGstRegistrationId: billing.id, taxType, priced: result.priced };
+    // Pricing keeps the line order, so the element is matched by position.
+    const lines = result.priced.lines.map((priced, index) => {
+      const line = request.lines[index];
+      const inherited = comparisonLines.get(line?.comparisonLineId ?? '')?.enquiryLine.indentLine;
+
+      return {
+        ...priced,
+        wbsNodeId:
+          scope.comparison === null ? (line?.wbsNodeId ?? null) : (inherited?.wbsNodeId ?? null),
+      };
+    });
+
+    return {
+      billingGstRegistrationId: billing.id,
+      taxType,
+      priced: { ...result.priced, lines },
+    };
   }
 
   /**

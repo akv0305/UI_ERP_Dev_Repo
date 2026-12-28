@@ -1,10 +1,13 @@
 import type { Prisma } from '@prisma/client';
-import type {
-  PurchaseOrderChargeResponse,
-  PurchaseOrderDetailResponse,
-  PurchaseOrderLineResponse,
-  PurchaseOrderResponse,
-  PurchaseOrderTermResponse,
+import {
+  budgetLineOf,
+  type BudgetFigures,
+  type DocumentLine,
+  type PurchaseOrderChargeResponse,
+  type PurchaseOrderDetailResponse,
+  type PurchaseOrderLineResponse,
+  type PurchaseOrderResponse,
+  type PurchaseOrderTermResponse,
 } from '@uie/contracts';
 import { isoDateOf } from '../indents/indents.mapper';
 import type { PurchaseOrderFlags } from './purchase-order-rules';
@@ -44,6 +47,7 @@ export const purchaseOrderDetailInclude = {
           unit: { select: { code: true, decimalPlaces: true } },
         },
       },
+      wbsNode: scopeSelect,
       comparisonLine: {
         select: {
           enquiryLine: { select: { quantity: true } },
@@ -169,7 +173,11 @@ function referenceOf(
   };
 }
 
-export function toPurchaseOrderLineResponse(row: PurchaseOrderLineRow): PurchaseOrderLineResponse {
+export function toPurchaseOrderLineResponse(
+  row: PurchaseOrderLineRow,
+  budgets: readonly BudgetFigures[] = [],
+  documentLines: readonly DocumentLine[] = [],
+): PurchaseOrderLineResponse {
   const places = row.item.unit.decimalPlaces;
 
   return {
@@ -195,6 +203,11 @@ export function toPurchaseOrderLineResponse(row: PurchaseOrderLineRow): Purchase
     lineTotal: row.lineTotal.toFixed(2),
     remarks: row.remarks,
     reference: referenceOf(row, places),
+    wbsNode: row.wbsNode ?? null,
+    budget: budgetLineOf(budgets, documentLines, {
+      wbsNodeId: row.wbsNodeId,
+      itemId: row.item.id,
+    }),
   };
 }
 
@@ -220,10 +233,20 @@ export function toPurchaseOrderTermResponse(row: PurchaseOrderTermRow): Purchase
 export function toPurchaseOrderDetailResponse(
   purchaseOrder: PurchaseOrderWithDetails,
   flags: PurchaseOrderFlags,
+  budgets: readonly BudgetFigures[] = [],
 ): PurchaseOrderDetailResponse {
+  const documentLines = purchaseOrder.lines.map((line) => ({
+    wbsNodeId: line.wbsNodeId,
+    itemId: line.itemId,
+    quantity: line.quantity.toFixed(3),
+    amount: line.taxableAmount.toFixed(2),
+  }));
+
   return {
     ...toPurchaseOrderResponse(purchaseOrder, flags),
-    lines: purchaseOrder.lines.map(toPurchaseOrderLineResponse),
+    lines: purchaseOrder.lines.map((line) =>
+      toPurchaseOrderLineResponse(line, budgets, documentLines),
+    ),
     charges: purchaseOrder.charges.map(toPurchaseOrderChargeResponse),
     terms: purchaseOrder.terms.map(toPurchaseOrderTermResponse),
   };
@@ -275,6 +298,7 @@ export function toPurchaseOrderAuditSnapshot(
     lines: purchaseOrder.lines.map((line) => ({
       lineNo: line.lineNo,
       item: line.item.code,
+      wbs: line.wbsNode?.code ?? null,
       quantity: line.quantity.toFixed(3),
       rate: line.rate.toFixed(4),
       discountPercent: line.discountPercent.toFixed(2),

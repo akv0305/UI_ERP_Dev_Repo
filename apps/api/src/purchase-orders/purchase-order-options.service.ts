@@ -208,7 +208,15 @@ export class PurchaseOrderOptionsService {
           orderBy: { enquiryLine: { lineNo: 'asc' } },
           select: {
             id: true,
-            enquiryLine: { select: { quantity: true, item: { select: itemSummarySelect } } },
+            enquiryLine: {
+              select: {
+                quantity: true,
+                item: { select: itemSummarySelect },
+                indentLine: {
+                  select: { wbsNode: { select: { id: true, code: true, name: true } } },
+                },
+              },
+            },
             quotationLine: {
               select: {
                 rate: true,
@@ -281,6 +289,7 @@ export class PurchaseOrderOptionsService {
         return {
           comparisonLineId: line.id,
           item: itemSummaryOf(item),
+          wbsNode: line.enquiryLine.indentLine.wbsNode ?? null,
           reference: {
             enquiryQuantity: line.enquiryLine.quantity.toFixed(item.unit.decimalPlaces),
             quotedRate: quoted?.rate?.toFixed(4) ?? '0.0000',

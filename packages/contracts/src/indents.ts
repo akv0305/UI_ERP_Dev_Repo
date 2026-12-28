@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BudgetLine, WbsNodeSummary } from './budget';
 import { ISO_DATE_PATTERN } from './masters';
 import { OptionalText, optional } from './validators';
 
@@ -13,6 +14,8 @@ export const INDENT_ERROR_CODES = [
   'INVALID_QUANTITY',
   'INVALID_APPROVED_QUANTITY',
   'INVALID_DATE',
+  'WBS_REQUIRED',
+  'INVALID_WBS_NODE',
 ] as const;
 
 export type IndentErrorCode = (typeof INDENT_ERROR_CODES)[number];
@@ -82,6 +85,8 @@ export const IndentLineInput = z.object({
   requiredQty: PositiveQuantitySchema,
   purpose: OptionalText(300),
   remarks: OptionalText(300),
+  /** Required once the project has an approved BoQ (W-6); checked by the API. */
+  wbsNodeId: optional(z.uuid()),
 });
 
 export type IndentLineInput = z.infer<typeof IndentLineInput>;
@@ -194,6 +199,9 @@ export const IndentLineResponse = z.object({
   approvedQty: z.string().nullable(),
   purpose: z.string().nullable(),
   remarks: z.string().nullable(),
+  wbsNode: WbsNodeSummary.nullable(),
+  /** Null without a WBS element or an approved BoQ. */
+  budget: BudgetLine.nullable(),
 });
 
 export type IndentLineResponse = z.infer<typeof IndentLineResponse>;

@@ -59,6 +59,15 @@ leaf elements, the WBS element carried on indent and purchase order lines, and a
 - Indent lines and direct-PO lines carry the WBS leaf once the project has an APPROVED BoQ (W-6).
 - Enquiry, comparison and comparison-PO lines inherit it from the indent line.
 - Budget check warns only (W-4).
+- Columns `wbsNodeId` on `indent_lines` and `purchase_order_lines` only (migration 20261228120000).
+  Rules and figures in `apps/api/src/wbs/line-wbs.ts`; shared arithmetic in contract `budget.ts`.
+- Endpoints: GET `indents/wbs-options`, POST `indents/budget`; the same two under `purchase-orders`.
+- Figures per element + item: BoQ = latest APPROVED; indented = lines of indents not CANCELLED (approved
+  quantity once set); ordered = lines of APPROVED POs (amount before GST, after discount); the document being
+  viewed is left out. `overBudget`: indent by quantity against indented, PO by quantity or amount against
+  ordered. An item not in the BoQ has budget 0.
+- In use: an element on a line of an indent not CANCELLED, or of a PO not CANCELLED / SUPERSEDED, cannot be
+  deactivated (WBS_IN_USE).
 - Planning view (PD-005): computed from documents, nothing stored.
 
 ## Imports
@@ -94,7 +103,7 @@ Breakdown of 2, 3, 5 and 6 is proposed; each prompt's own text is binding.
 - [x] 2. WBS and WBS Template screens; WBS import (no schema change)
 - [x] 3. BoQ backend: schema, revisions, approval ladder, in-use checks
 - [x] 4. BoQ screens and BoQ import
-- [ ] 5. WBS on indent / direct-PO lines, budget warning, remaining in-use checks
+- [x] 5. WBS on indent / direct-PO lines, budget warning, remaining in-use checks
 - [ ] 6. Planning view (PD-005)
 
 ## Existing patterns
@@ -209,3 +218,12 @@ Prompt 4:
 - Import also refuses an approved BoQ with no open revision (create the new revision first).
 - A rejected revision can be imported into, as its lines are editable. Status shows Rejected.
 - Home rows and the notification link for BoQ were not in the prompt 4 text: still not built.
+
+Prompt 5:
+- There is no "closed" indent or PO status, so "open" = not cancelled (PO: nor superseded).
+- A new child under an element that is on indent / PO lines is not refused (only deactivation was asked for);
+  those saved lines then sit on a non-leaf and are re-checked when next edited.
+- The rule runs on indent and PO create / update only. Submit does not re-check, so saved documents stay valid.
+- A comparison PO takes the element from the indent line as it is at each save; it may be empty when the
+  indent was raised before the BoQ was approved, and is then not refused.
+- Wording is one `lineWbs` block used by both forms. There were no indent / PO service specs: added.

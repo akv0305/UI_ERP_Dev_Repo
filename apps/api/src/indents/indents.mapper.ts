@@ -1,5 +1,12 @@
 import type { Prisma } from '@prisma/client';
-import type { IndentDetailResponse, IndentLineResponse, IndentResponse } from '@uie/contracts';
+import {
+  budgetLineOf,
+  type BudgetFigures,
+  type DocumentLine,
+  type IndentDetailResponse,
+  type IndentLineResponse,
+  type IndentResponse,
+} from '@uie/contracts';
 import type { IndentFlags } from './indent-rules';
 
 const actorSelect = { select: { id: true, displayName: true } } as const;
@@ -31,6 +38,7 @@ export const indentDetailInclude = {
           unit: { select: { code: true, decimalPlaces: true } },
         },
       },
+      wbsNode: scopeSelect,
     },
   },
 } satisfies Prisma.IndentInclude;
@@ -76,7 +84,11 @@ export function toIndentResponse(indent: IndentWithRelations, flags: IndentFlags
 }
 
 /** Quantities are shown with the unit's decimal places (validated on save). */
-export function toIndentLineResponse(row: IndentLineRow): IndentLineResponse {
+export function toIndentLineResponse(
+  row: IndentLineRow,
+  budgets: readonly BudgetFigures[] = [],
+  documentLines: readonly DocumentLine[] = [],
+): IndentLineResponse {
   const places = row.item.unit.decimalPlaces;
 
   return {
@@ -94,14 +106,31 @@ export function toIndentLineResponse(row: IndentLineRow): IndentLineResponse {
     approvedQty: row.approvedQty === null ? null : row.approvedQty.toFixed(places),
     purpose: row.purpose,
     remarks: row.remarks,
+    wbsNode: row.wbsNode ?? null,
+    budget: budgetLineOf(budgets, documentLines, {
+      wbsNodeId: row.wbsNodeId,
+      itemId: row.item.id,
+    }),
   };
 }
 
 export function toIndentDetailResponse(
   indent: IndentWithDetails,
   flags: IndentFlags,
+  budgets: readonly BudgetFigures[] = [],
 ): IndentDetailResponse {
-  return { ...toIndentResponse(indent, flags), lines: indent.lines.map(toIndentLineResponse) };
+  // The approved quantity replaces the required one once the indent is approved.
+  const documentLines = indent.lines.map((line) => ({
+    wbsNodeId: line.wbsNodeId,
+    itemId: line.itemId,
+    quantity: (line.approvedQty ?? line.requiredQty).toFixed(3),
+    amount: null,
+  }));
+
+  return {
+    ...toIndentResponse(indent, flags),
+    lines: indent.lines.map((line) => toIndentLineResponse(line, budgets, documentLines)),
+  };
 }
 
 /** Readable values for the Audit Log: codes instead of ids, lines with item codes. */
@@ -122,6 +151,7 @@ export function toIndentAuditSnapshot(indent: IndentWithDetails): Record<string,
     lines: indent.lines.map((line) => ({
       lineNo: line.lineNo,
       item: line.item.code,
+      wbs: line.wbsNode?.code ?? null,
       requiredQty: line.requiredQty.toFixed(3),
       approvedQty: line.approvedQty === null ? null : line.approvedQty.toFixed(3),
       purpose: line.purpose,

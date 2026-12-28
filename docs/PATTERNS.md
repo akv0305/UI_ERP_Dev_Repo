@@ -29,3 +29,4 @@
 | Excel import, hierarchy (API + screen) | apps/api/src/wbs/import/; packages/contracts/src/wbs-import.ts; apps/web/app/(app)/planning/_components/wbs-import-client.tsx |
 | Approval route for a second document type | apps/api/src/boq/boq-approvals.service.ts, boq-reconcile.ts; purchase-order-approvals/approval-steps.ts, approval-route.ts |
 | Approval route panel and actions for a second document type (screen) | apps/web/app/(app)/planning/boq/_components/boq-approval-route-section.tsx, boq-actions.tsx |
+| WBS element and budget warning on document lines | apps/api/src/wbs/line-wbs.ts; packages/contracts/src/budget.ts; apps/web/app/(app)/purchase/_components/ |

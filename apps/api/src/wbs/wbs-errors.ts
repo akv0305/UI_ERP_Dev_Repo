@@ -34,6 +34,14 @@ export function wbsInUse(): ApiError {
   );
 }
 
+export function wbsUsedByDocuments(): ApiError {
+  return new ApiError(
+    HttpStatus.CONFLICT,
+    'WBS_IN_USE',
+    'This WBS element is on indent or purchase order lines that are not cancelled, so it cannot be deactivated',
+  );
+}
+
 /** A concurrent insert can still hit a unique index; on wbs_nodes the only one is the code. */
 export async function guardWbsCode<T>(work: () => Promise<T>): Promise<T> {
   try {

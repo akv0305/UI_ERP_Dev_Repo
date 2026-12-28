@@ -956,6 +956,22 @@ export const terminology = {
       ALREADY_IN_DRAFT: 'This item is already on this element in the draft.',
     },
   },
+  /** WBS element and BoQ budget on indent and purchase order lines. */
+  lineWbs: {
+    column: 'WBS element',
+    choose: 'Choose element…',
+    none: 'No element',
+    optionsUnavailable: 'WBS elements could not be loaded.',
+    required: 'Choose the WBS element.',
+    linePrefix: 'Line',
+    boqQuantity: 'BoQ qty',
+    indented: 'Indented',
+    ordered: 'Ordered',
+    balance: 'Balance',
+    separator: ' · ',
+    overBudget: 'Over the BoQ budget. You can still save.',
+    fromIndentHint: 'From the indent.',
+  },
   masters: {
     activate: 'Reactivate',
     deactivate: 'Deactivate',
@@ -1875,6 +1891,9 @@ export const terminology = {
       INVALID_ITEM: 'An item is not approved or active. Remove it, or ask for it to be approved.',
       INVALID_LINES: 'Check the lines: quantity decimals, repeated items or comparison lines.',
       INVALID_DATE: 'Check the dates: PO date, delivery date and quotation date.',
+      WBS_REQUIRED: 'Choose the WBS element on every line: the project has an approved BoQ.',
+      INVALID_WBS_NODE:
+        'Choose an active WBS element of this project that has no active child elements.',
     },
   },
   quotationActions: {
@@ -2328,7 +2347,10 @@ export const terminology = {
     WBS_MAX_LEVEL: 'A WBS can have at most four levels.',
     WBS_NOT_EMPTY: 'This WBS already has elements. Copy and import work only on an empty WBS.',
     WBS_IN_USE:
-      'This WBS element has BoQ lines, so it cannot be deactivated or given child elements.',
+      'This WBS element is used by BoQ, indent or purchase order lines, so it cannot be changed this way.',
+    WBS_REQUIRED: 'Choose the WBS element on every line: the project has an approved BoQ.',
+    INVALID_WBS_NODE:
+      'Choose an active WBS element of this project that has no active child elements.',
     DUPLICATE_ITEM: 'An item with the same description, size and unit already exists.',
     INVALID_CATEGORY: 'The selected category (group) is not available. Choose an active one.',
     INVALID_UNIT: 'The selected unit is not available. Choose an active one.',

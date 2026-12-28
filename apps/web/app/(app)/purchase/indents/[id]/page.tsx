@@ -6,6 +6,8 @@ import { terminology } from '@/config/terminology';
 import { apiGet } from '@/lib/api/server';
 import { getCurrentPermissions } from '@/lib/auth/permissions';
 import { formatDate, formatDateTime, formatQty } from '@/lib/format';
+import { BudgetNote } from '../../_components/budget-note';
+import { wbsText } from '../../_components/wbs-line-text';
 import { IndentStatusChip } from '../_components/indent-status-chip';
 import { IndentActions } from './indent-actions';
 
@@ -125,6 +127,7 @@ export default async function IndentDetailPage({ params }: { params: Promise<{ i
               <tr className="border-b border-border text-left text-muted-foreground">
                 <th className="w-10 px-2 py-2 font-medium">{t.columnLineNo}</th>
                 <th className="px-2 py-2 font-medium">{t.columnItem}</th>
+                <th className="px-2 py-2 font-medium">{terminology.lineWbs.column}</th>
                 <th className="w-20 px-2 py-2 font-medium">{t.columnUnit}</th>
                 <th className="w-32 px-2 py-2 text-right font-medium">{t.columnRequiredQty}</th>
                 <th className="w-32 px-2 py-2 text-right font-medium">{t.columnApprovedQty}</th>
@@ -136,7 +139,17 @@ export default async function IndentDetailPage({ params }: { params: Promise<{ i
               {indent.lines.map((line) => (
                 <tr key={line.id} className="border-b border-border align-top">
                   <td className="px-2 py-2">{line.lineNo}</td>
-                  <td className="px-2 py-2">{itemText(line.item)}</td>
+                  <td className="px-2 py-2">
+                    {itemText(line.item)}
+                    {line.budget === null ? null : (
+                      <BudgetNote
+                        budget={line.budget}
+                        decimalPlaces={line.item.decimalPlaces}
+                        showAmounts={false}
+                      />
+                    )}
+                  </td>
+                  <td className="px-2 py-2">{wbsText(line.wbsNode)}</td>
                   <td className="px-2 py-2">{line.item.unitCode}</td>
                   <td className="px-2 py-2 text-right">
                     {formatQty(line.requiredQty, line.item.decimalPlaces)}

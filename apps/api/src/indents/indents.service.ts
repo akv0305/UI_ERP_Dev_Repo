@@ -6,6 +6,8 @@ import {
   fiscalYearOf,
   formatDocumentNumber,
   type ApproveIndentRequest,
+  type BudgetRequest,
+  type BudgetResponse,
   type CancelIndentRequest,
   type CreateIndentRequest,
   type IndentDetailResponse,
@@ -18,6 +20,7 @@ import {
   type PagedIndentsResponse,
   type RejectIndentRequest,
   type UpdateIndentRequest,
+  type WbsLeafOptionsResponse,
 } from '@uie/contracts';
 import type { AccessContext } from '../access/access-context';
 import { AuditService } from '../audit/audit.service';
@@ -26,8 +29,11 @@ import { takeNextNumber } from '../documents/document-number';
 import { notFound, pageOf } from '../masters/master-helpers';
 import { forbidden, idFilter } from '../masters/scope';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertLineWbs, assertProjectHasSite, budgetFor, wbsLeafOptions } from '../wbs/line-wbs';
 import {
+  indentInvalidWbs,
   indentSelfApproval,
+  indentWbsRequired,
   invalidApprovedQuantity,
   invalidDate,
   invalidIndentStatus,
@@ -67,6 +73,8 @@ const ITEM_OPTION_LIMIT = 50;
 
 type Tx = Prisma.TransactionClient;
 
+const WBS_ERRORS = { required: indentWbsRequired, invalid: indentInvalidWbs };
+
 function dateOnly(isoDate: string): Date {
   return new Date(`${isoDate}T00:00:00.000Z`);
 }
@@ -89,6 +97,7 @@ function lineData(lines: UpdateIndentRequest['lines']) {
     requiredQty: line.requiredQty,
     purpose: line.purpose,
     remarks: line.remarks,
+    wbsNodeId: line.wbsNodeId,
   }));
 }
 
@@ -158,7 +167,36 @@ export class IndentsService {
   async get(id: string, actorId: string, access: AccessContext): Promise<IndentDetailResponse> {
     const indent = await this.requireVisible(id, access);
 
-    return toIndentDetailResponse(indent, indentFlagsFor(access, indent, actorId));
+    const { items } = await budgetFor(
+      this.prisma,
+      indent.projectId,
+      indent.status === 'CANCELLED' ? [] : indent.lines,
+      indent.id,
+    );
+
+    return toIndentDetailResponse(indent, indentFlagsFor(access, indent, actorId), items);
+  }
+
+  /** WBS leaf picker of the indent form. */
+  async wbsOptions(projectId: string, access: AccessContext): Promise<WbsLeafOptionsResponse> {
+    await assertProjectHasSite(
+      this.prisma,
+      projectId,
+      await access.accessibleSiteIds(INDENT_MANAGE),
+    );
+
+    return wbsLeafOptions(this.prisma, projectId);
+  }
+
+  /** Budget figures for the lines being typed on the indent form (warning only, W-4). */
+  async budget(request: BudgetRequest, access: AccessContext): Promise<BudgetResponse> {
+    await assertProjectHasSite(
+      this.prisma,
+      request.projectId,
+      await access.accessibleSiteIds(INDENT_MANAGE),
+    );
+
+    return budgetFor(this.prisma, request.projectId, request.lines, request.excludeId);
   }
 
   /**
@@ -269,6 +307,8 @@ export class IndentsService {
     await this.checkLines(request.lines);
 
     const created = await this.prisma.$transaction(async (tx) => {
+      await assertLineWbs(tx, request.projectId, request.lines, WBS_ERRORS);
+
       const indent = await tx.indent.create({
         data: {
           companyId: header.companyId,
@@ -327,6 +367,7 @@ export class IndentsService {
       access,
       () => Promise.resolve(headerData(request)),
       async (tx) => {
+        await assertLineWbs(tx, existing.projectId, request.lines, WBS_ERRORS);
         await tx.indentLine.deleteMany({ where: { indentId: id } });
         await tx.indentLine.createMany({
           data: lineData(request.lines).map((line) => ({ ...line, indentId: id })),

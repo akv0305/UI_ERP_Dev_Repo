@@ -753,14 +753,17 @@ model IndentLine {
   approvedQty Decimal? @db.Decimal(18, 3)
   purpose     String?
   remarks     String?
+  wbsNodeId   String?  @db.Uuid
 
   indent       Indent        @relation(fields: [indentId], references: [id])
   item         Item          @relation(fields: [itemId], references: [id])
+  wbsNode      WbsNode?      @relation(fields: [wbsNodeId], references: [id], onDelete: Restrict)
   enquiryLines EnquiryLine[]
 
   @@unique([indentId, lineNo])
   @@unique([indentId, itemId])
   @@index([itemId])
+  @@index([wbsNodeId])
   @@map("indent_lines")
 }
 
@@ -1193,15 +1196,18 @@ model PurchaseOrderLine {
   igstAmount       Decimal @default(0) @db.Decimal(18, 2)
   lineTotal        Decimal @db.Decimal(18, 2)
   remarks          String?
+  wbsNodeId        String? @db.Uuid
 
   purchaseOrder  PurchaseOrder   @relation(fields: [purchaseOrderId], references: [id])
   item           Item            @relation(fields: [itemId], references: [id])
   comparisonLine ComparisonLine? @relation(fields: [comparisonLineId], references: [id])
+  wbsNode        WbsNode?        @relation(fields: [wbsNodeId], references: [id], onDelete: Restrict)
 
   @@unique([purchaseOrderId, lineNo])
   @@unique([purchaseOrderId, comparisonLineId])
   @@index([itemId])
   @@index([comparisonLineId])
+  @@index([wbsNodeId])
   @@map("purchase_order_lines")
 }
 
@@ -1510,6 +1516,9 @@ model WbsNode {
   createdBy User         @relation("WbsNodeCreatedBy", fields: [createdById], references: [id])
   updatedBy User         @relation("WbsNodeUpdatedBy", fields: [updatedById], references: [id])
   boqLines  BoqLine[]
+
+  indentLines        IndentLine[]
+  purchaseOrderLines PurchaseOrderLine[]
 
   @@index([parentId])
   @@index([templateId])

@@ -21,6 +21,9 @@ import {
   type PurchaseOrderLineReference,
   type PurchaseOrderResponse,
   type PurchaseOrderTaxType,
+  type WbsLeafOptionsResponse,
+  type WbsNodeSummary,
+  budgetLineOf,
 } from '@uie/contracts';
 import { Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -46,6 +49,10 @@ import { formatDate, formatINR } from '@/lib/format';
 import { buildQueryString } from '@/lib/list-params';
 import { purchaseOrderTotals } from '@/lib/purchase-order-totals';
 import * as toast from '@/lib/toast';
+import { BudgetNote } from '../_components/budget-note';
+import { useBudget, useWbsOptions, wbsMissingLine } from '../_components/use-line-wbs';
+import { wbsText } from '../_components/wbs-line-text';
+import { WbsLeafSelect } from '../_components/wbs-leaf-select';
 import { codeName, itemText } from '../enquiries/_components/enquiry-text';
 import { RemotePicker } from '../enquiries/_components/remote-picker';
 import { purchaseOrderErrorMessage } from './_components/purchase-order-errors';
@@ -62,10 +69,12 @@ const notSet = terminology.labels.notSet;
 
 /** Select value for "no store" / "no contact" (Radix Select cannot use ''). */
 const NONE = 'none';
+const WBS_BASE = '/api/purchase-orders';
 
 const EMPTY_LINE = {
   itemId: '',
   comparisonLineId: '',
+  wbsNodeId: '',
   quantity: '',
   rate: '',
   discountPercent: '',
@@ -133,6 +142,7 @@ const schema = z
         z.object({
           itemId: z.string().min(1, t.selectItemRequired),
           comparisonLineId: z.string(),
+          wbsNodeId: z.string(),
           quantity: z
             .string()
             .trim()
@@ -231,6 +241,7 @@ export type PurchaseOrderFormMode =
 interface LineMeta {
   item: EnquiryItemSummary;
   reference: PurchaseOrderLineReference | null;
+  wbsNode: WbsNodeSummary | null;
 }
 
 type LineMetaMap = Record<string, LineMeta>;
@@ -240,6 +251,7 @@ interface ComparisonRow {
   comparisonLineId: string;
   item: EnquiryItemSummary;
   reference: PurchaseOrderLineReference | null;
+  wbsNode: WbsNodeSummary | null;
   quantity: string;
   rate: string;
   discountPercent: string;
@@ -262,6 +274,7 @@ function lineFromRow(row: ComparisonRow): LineValues {
   return {
     itemId: row.item.id,
     comparisonLineId: row.comparisonLineId,
+    wbsNodeId: row.wbsNode?.id ?? '',
     quantity: row.quantity,
     rate: row.rate,
     discountPercent: row.discountPercent,
@@ -302,6 +315,7 @@ function rowFromPrefill(line: PrefillLine): ComparisonRow {
     comparisonLineId: line.comparisonLineId,
     item: line.item,
     reference: line.reference,
+    wbsNode: line.wbsNode,
     quantity: line.reference.enquiryQuantity,
     rate: line.reference.quotedRate,
     discountPercent: line.reference.quotedDiscountPercent,
@@ -321,6 +335,10 @@ function comparisonRowsOf(mode: PurchaseOrderFormMode): ComparisonRow[] {
         comparisonLineId: line.comparisonLineId ?? '',
         item: line.item,
         reference: line.reference,
+        // What a save would store: the indent line's element as it is now.
+        wbsNode:
+          mode.comparison?.lines.find((row) => row.comparisonLineId === line.comparisonLineId)
+            ?.wbsNode ?? line.wbsNode,
         quantity: line.quantity,
         rate: line.rate,
         discountPercent: line.discountPercent,
@@ -343,13 +361,17 @@ function initialMeta(mode: PurchaseOrderFormMode, rows: readonly ComparisonRow[]
   const meta: LineMetaMap = {};
 
   for (const row of rows) {
-    meta[row.comparisonLineId] = { item: row.item, reference: row.reference };
+    meta[row.comparisonLineId] = {
+      item: row.item,
+      reference: row.reference,
+      wbsNode: row.wbsNode,
+    };
   }
 
   if (mode.kind === 'edit') {
     for (const line of mode.purchaseOrder.lines) {
       if (line.comparisonLineId === null) {
-        meta[line.item.id] = { item: line.item, reference: null };
+        meta[line.item.id] = { item: line.item, reference: null, wbsNode: line.wbsNode };
       }
     }
   }
@@ -391,6 +413,10 @@ function defaultsOf(
       lines: po.lines.map((line) => ({
         itemId: line.item.id,
         comparisonLineId: line.comparisonLineId ?? '',
+        wbsNodeId:
+          rows.find((row) => row.comparisonLineId === line.comparisonLineId)?.wbsNode?.id ??
+          line.wbsNode?.id ??
+          '',
         quantity: line.quantity,
         rate: line.rate,
         discountPercent: line.discountPercent,
@@ -603,6 +629,8 @@ export function PurchaseOrderForm({ mode, formOptions }: PurchaseOrderFormProps)
     mode.kind === 'comparison' ||
     (mode.kind === 'edit' && mode.purchaseOrder.source === 'COMPARISON');
 
+  const [wbsOptions, setWbsOptions] = useState<WbsLeafOptionsResponse | null>(null);
+
   async function handleSubmit(values: Values): Promise<void> {
     setErrorMessage(null);
 
@@ -633,6 +661,14 @@ export function PurchaseOrderForm({ mode, formOptions }: PurchaseOrderFormProps)
       }
     }
 
+    // A comparison PO takes the element from the indent, so nothing is asked for there.
+    const missing = isComparison ? null : wbsMissingLine(wbsOptions, values.lines);
+
+    if (missing !== null) {
+      setErrorMessage(missing);
+      return;
+    }
+
     // Blank optional fields become null in the contract schemas.
     const body = {
       storeId: blankToNull(values.storeId),
@@ -648,6 +684,7 @@ export function PurchaseOrderForm({ mode, formOptions }: PurchaseOrderFormProps)
       lines: values.lines.map((line) => ({
         itemId: line.itemId,
         comparisonLineId: blankToNull(line.comparisonLineId),
+        wbsNodeId: blankToNull(line.wbsNodeId),
         quantity: line.quantity,
         rate: line.rate,
         discountPercent: blankToNull(line.discountPercent),
@@ -771,6 +808,8 @@ export function PurchaseOrderForm({ mode, formOptions }: PurchaseOrderFormProps)
         </FormSection>
         <FormSection title={t.sectionLines} columns={1}>
           <LinesEditor
+            purchaseOrderId={mode.kind === 'edit' ? mode.purchaseOrder.id : undefined}
+            onWbsOptions={setWbsOptions}
             isComparison={isComparison}
             lineMeta={lineMeta}
             comparisonRows={comparisonRows}
@@ -778,7 +817,7 @@ export function PurchaseOrderForm({ mode, formOptions }: PurchaseOrderFormProps)
             onItemChosen={(option) =>
               setLineMeta((previous) => ({
                 ...previous,
-                [option.item.id]: { item: option.item, reference: null },
+                [option.item.id]: { item: option.item, reference: null, wbsNode: null },
               }))
             }
           />
@@ -1052,12 +1091,16 @@ function usePreview(vendorDetails: PurchaseOrderVendorDetails | null) {
 }
 
 function LinesEditor({
+  purchaseOrderId,
+  onWbsOptions,
   isComparison,
   lineMeta,
   comparisonRows,
   vendorDetails,
   onItemChosen,
 }: {
+  purchaseOrderId: string | undefined;
+  onWbsOptions: (options: WbsLeafOptionsResponse | null) => void;
   isComparison: boolean;
   lineMeta: LineMetaMap;
   comparisonRows: ComparisonRow[];
@@ -1074,6 +1117,21 @@ function LinesEditor({
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
   const lines = useWatch({ control, name: 'lines' });
   const { totals } = usePreview(vendorDetails);
+  const projectId = useWatch({ control, name: 'projectId' });
+  const wbs = useWbsOptions(WBS_BASE, isComparison ? '' : projectId, onWbsOptions);
+  // The budget is compared before GST, after discount: the untaxed line totals.
+  const amounts = purchaseOrderTotals(
+    lines.map((line) => ({ ...line, gstRate: '0' })),
+    [],
+    'NONE',
+  ).lineTotals;
+  const budgetLines = lines.map((line, index) => ({
+    wbsNodeId: line.wbsNodeId === '' ? null : line.wbsNodeId,
+    itemId: line.itemId,
+    quantity: QUANTITY_PATTERN.test(line.quantity.trim()) ? line.quantity.trim() : '0',
+    amount: amounts[index] ?? '0',
+  }));
+  const budgets = useBudget(WBS_BASE, projectId, budgetLines, purchaseOrderId);
   const removedRows = comparisonRows.filter(
     (row) => !lines.some((line) => line.comparisonLineId === row.comparisonLineId),
   );
@@ -1089,6 +1147,7 @@ function LinesEditor({
             <tr className="border-b border-border text-left text-muted-foreground">
               <th className="w-10 px-2 py-2 font-medium">{t.columnLineNo}</th>
               <th className="min-w-[20rem] px-2 py-2 font-medium">{t.columnItem}</th>
+              <th className="min-w-56 px-2 py-2 font-medium">{terminology.lineWbs.column}</th>
               <th className="w-16 px-2 py-2 font-medium">{t.columnUnit}</th>
               <th className="w-28 px-2 py-2 font-medium">{t.columnQuantity}</th>
               <th className="w-32 px-2 py-2 font-medium">{t.columnRate}</th>
@@ -1109,6 +1168,9 @@ function LinesEditor({
                   ? null
                   : differenceHint(meta.reference, line, meta.item.decimalPlaces);
               const lineTotal = totals.lineTotals[index] ?? null;
+              const budgetLine = budgetLines[index];
+              const budget =
+                budgetLine === undefined ? null : budgetLineOf(budgets, budgetLines, budgetLine);
 
               return (
                 <tr key={row.id} className="border-b border-border align-top">
@@ -1161,6 +1223,36 @@ function LinesEditor({
                     ) : null}
                     {hint === null ? null : (
                       <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+                    )}
+                    {budget === null ? null : (
+                      <BudgetNote
+                        budget={budget}
+                        decimalPlaces={meta?.item.decimalPlaces ?? 3}
+                        showAmounts
+                      />
+                    )}
+                  </td>
+                  <td className="px-2 py-2">
+                    {isComparison ? (
+                      <div className="py-1">
+                        <p>{wbsText(meta?.wbsNode ?? null)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {terminology.lineWbs.fromIndentHint}
+                        </p>
+                      </div>
+                    ) : (
+                      <Controller
+                        control={control}
+                        name={`lines.${index}.wbsNodeId`}
+                        render={({ field }) => (
+                          <WbsLeafSelect
+                            value={field.value}
+                            options={wbs}
+                            saved={meta?.wbsNode ?? null}
+                            onChange={field.onChange}
+                          />
+                        )}
+                      />
                     )}
                   </td>
                   <td className="px-2 py-3">{meta?.item.unitCode ?? notSet}</td>

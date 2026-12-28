@@ -8,6 +8,8 @@ import { getCurrentPermissions } from '@/lib/auth/permissions';
 import { formatDate, formatINR, formatQty } from '@/lib/format';
 import { codeName, itemText } from '../../enquiries/_components/enquiry-text';
 import { actorLine, daysText, rateText } from '../../quotations/_components/quotation-text';
+import { BudgetNote } from '../../_components/budget-note';
+import { wbsText } from '../../_components/wbs-line-text';
 import { PurchaseOrderStatusChip } from '../_components/purchase-order-status-chip';
 import {
   percentText,
@@ -174,6 +176,7 @@ export default async function PurchaseOrderDetailPage({
               <tr className="border-b border-border text-left text-muted-foreground">
                 <th className="w-10 px-2 py-2 font-medium">{t.columnLineNo}</th>
                 <th className="px-2 py-2 font-medium">{t.columnItem}</th>
+                <th className="px-2 py-2 font-medium">{terminology.lineWbs.column}</th>
                 <th className="w-16 px-2 py-2 font-medium">{t.columnUnit}</th>
                 <th className="w-24 px-2 py-2 text-right font-medium">{t.columnQuantity}</th>
                 <th className="w-28 px-2 py-2 text-right font-medium">{t.columnRate}</th>
@@ -205,7 +208,15 @@ export default async function PurchaseOrderDetailPage({
                       {hint === null ? null : (
                         <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
                       )}
+                      {line.budget === null ? null : (
+                        <BudgetNote
+                          budget={line.budget}
+                          decimalPlaces={line.item.decimalPlaces}
+                          showAmounts
+                        />
+                      )}
                     </td>
+                    <td className="px-2 py-2">{wbsText(line.wbsNode)}</td>
                     <td className="px-2 py-2">{line.item.unitCode}</td>
                     <td className="px-2 py-2 text-right">
                       {formatQty(line.quantity, line.item.decimalPlaces)}

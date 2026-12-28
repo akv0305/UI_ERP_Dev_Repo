@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BudgetLine, WbsNodeSummary } from './budget';
 import { EnquiryItemSummary } from './enquiries';
 import { IndentActorSummary, IndentScopeSummary, PositiveQuantitySchema } from './indents';
 import { ISO_DATE_PATTERN } from './masters';
@@ -23,6 +24,8 @@ export const PURCHASE_ORDER_ERROR_CODES = [
   'INVALID_ITEM',
   'INVALID_LINES',
   'INVALID_DATE',
+  'WBS_REQUIRED',
+  'INVALID_WBS_NODE',
 ] as const;
 
 export type PurchaseOrderErrorCode = (typeof PURCHASE_ORDER_ERROR_CODES)[number];
@@ -117,6 +120,8 @@ export const PurchaseOrderLineInput = z.object({
   discountPercent: optional(Percent),
   gstRate: Percent,
   remarks: OptionalText(300),
+  /** Direct PO only; a comparison PO takes it from the indent line (W-6). */
+  wbsNodeId: optional(z.uuid()),
 });
 
 export type PurchaseOrderLineInput = z.infer<typeof PurchaseOrderLineInput>;
@@ -333,6 +338,9 @@ export const PurchaseOrderLineResponse = z.object({
   remarks: z.string().nullable(),
   /** Null on a direct PO. */
   reference: PurchaseOrderLineReference.nullable(),
+  wbsNode: WbsNodeSummary.nullable(),
+  /** Null without a WBS element or an approved BoQ. */
+  budget: BudgetLine.nullable(),
 });
 
 export type PurchaseOrderLineResponse = z.infer<typeof PurchaseOrderLineResponse>;
@@ -537,6 +545,8 @@ export const PurchaseOrderComparisonFormResponse = z.object({
       comparisonLineId: z.uuid(),
       item: EnquiryItemSummary,
       reference: PurchaseOrderLineReference,
+      /** From the indent line; read-only on the PO. */
+      wbsNode: WbsNodeSummary.nullable(),
     }),
   ),
 });

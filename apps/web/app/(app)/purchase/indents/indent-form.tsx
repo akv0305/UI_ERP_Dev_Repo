@@ -8,6 +8,8 @@ import {
   type IndentDetailResponse,
   type IndentFormOptionsResponse,
   type IndentResponse,
+  type WbsLeafOptionsResponse,
+  budgetLineOf,
 } from '@uie/contracts';
 import { Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -29,6 +31,9 @@ import { Input } from '@/components/ui/input';
 import { terminology } from '@/config/terminology';
 import { apiRequest, messageForApiError } from '@/lib/api/client';
 import * as toast from '@/lib/toast';
+import { BudgetNote } from '../_components/budget-note';
+import { useBudget, useWbsOptions, wbsMissingLine } from '../_components/use-line-wbs';
+import { WbsLeafSelect } from '../_components/wbs-leaf-select';
 import { ItemPicker, type IndentItemOption } from './_components/item-picker';
 
 const t = terminology.indents;
@@ -36,7 +41,8 @@ const v = terminology.validation;
 
 /** Select value for "no store"; sent as blank, which the contract turns into null. */
 const NO_STORE_VALUE = 'none';
-const EMPTY_LINE = { itemId: '', requiredQty: '', purpose: '', remarks: '' };
+const EMPTY_LINE = { itemId: '', wbsNodeId: '', requiredQty: '', purpose: '', remarks: '' };
+const WBS_BASE = '/api/indents';
 
 type ItemMeta = Pick<IndentItemOption, 'label' | 'unitCode' | 'decimalPlaces'>;
 type ItemMetaMap = Record<string, ItemMeta>;
@@ -76,6 +82,7 @@ const schema = z
       .array(
         z.object({
           itemId: z.string().min(1, v.selectItem),
+          wbsNodeId: z.string(),
           requiredQty: z
             .string()
             .trim()
@@ -193,11 +200,14 @@ export function IndentForm({ indent, options }: IndentFormProps) {
         ? [EMPTY_LINE]
         : indent.lines.map((line) => ({
             itemId: line.item.id,
+            wbsNodeId: line.wbsNode?.id ?? '',
             requiredQty: line.requiredQty,
             purpose: line.purpose ?? '',
             remarks: line.remarks ?? '',
           })),
   }));
+
+  const [wbsOptions, setWbsOptions] = useState<WbsLeafOptionsResponse | null>(null);
 
   async function handleSubmit(values: IndentFormValues): Promise<void> {
     setErrorMessage(null);
@@ -209,6 +219,13 @@ export function IndentForm({ indent, options }: IndentFormProps) {
         setErrorMessage(`${t.linePrefix} ${index + 1}: ${t.tooManyDecimals} ${meta.decimalPlaces}`);
         return;
       }
+    }
+
+    const missing = wbsMissingLine(wbsOptions, values.lines);
+
+    if (missing !== null) {
+      setErrorMessage(missing);
+      return;
     }
 
     // Blank optional fields become null in the contract schemas.
@@ -283,6 +300,8 @@ export function IndentForm({ indent, options }: IndentFormProps) {
         </FormSection>
         <FormSection title={t.sectionLines} columns={1}>
           <IndentLinesEditor
+            indent={indent}
+            onWbsOptions={setWbsOptions}
             itemMeta={itemMeta}
             onItemChosen={(option) =>
               setItemMeta((previous) => ({
@@ -394,9 +413,13 @@ function IndentHeaderFields({
 }
 
 function IndentLinesEditor({
+  indent,
+  onWbsOptions,
   itemMeta,
   onItemChosen,
 }: {
+  indent: IndentDetailResponse | undefined;
+  onWbsOptions: (options: WbsLeafOptionsResponse | null) => void;
   itemMeta: ItemMetaMap;
   onItemChosen: (option: IndentItemOption) => void;
 }) {
@@ -407,6 +430,15 @@ function IndentLinesEditor({
   } = useFormContext<IndentFormValues>();
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
   const lines = useWatch({ control, name: 'lines' });
+  const projectId = useWatch({ control, name: 'projectId' });
+  const wbs = useWbsOptions(WBS_BASE, projectId, onWbsOptions);
+  const budgetLines = lines.map((line) => ({
+    wbsNodeId: line.wbsNodeId === '' ? null : line.wbsNodeId,
+    itemId: line.itemId,
+    quantity: QUANTITY_PATTERN.test(line.requiredQty.trim()) ? line.requiredQty.trim() : '0',
+    amount: null,
+  }));
+  const budgets = useBudget(WBS_BASE, projectId, budgetLines, indent?.id);
 
   return (
     <div className="flex flex-col gap-3">
@@ -416,6 +448,7 @@ function IndentLinesEditor({
             <tr className="border-b border-border text-left text-muted-foreground">
               <th className="w-10 px-2 py-2 font-medium">{t.columnLineNo}</th>
               <th className="min-w-[20rem] px-2 py-2 font-medium">{t.columnItem}</th>
+              <th className="min-w-56 px-2 py-2 font-medium">{terminology.lineWbs.column}</th>
               <th className="w-20 px-2 py-2 font-medium">{t.columnUnit}</th>
               <th className="w-36 px-2 py-2 font-medium">{t.columnRequiredQty}</th>
               <th className="px-2 py-2 font-medium">{t.columnPurpose}</th>
@@ -427,6 +460,12 @@ function IndentLinesEditor({
             {fields.map((row, index) => {
               const rowErrors = errors.lines?.[index];
               const meta = itemMeta[lines[index]?.itemId ?? ''];
+              const budgetLine = budgetLines[index];
+              const budget =
+                budgetLine === undefined ? null : budgetLineOf(budgets, budgetLines, budgetLine);
+              const savedWbs = indent?.lines.find(
+                (saved) => saved.wbsNode?.id === lines[index]?.wbsNodeId,
+              )?.wbsNode;
 
               return (
                 <tr key={row.id} className="border-b border-border align-top">
@@ -452,6 +491,27 @@ function IndentLinesEditor({
                     {rowErrors?.itemId?.message ? (
                       <p className="mt-1 text-xs text-danger">{rowErrors.itemId.message}</p>
                     ) : null}
+                    {budget === null ? null : (
+                      <BudgetNote
+                        budget={budget}
+                        decimalPlaces={meta?.decimalPlaces ?? 3}
+                        showAmounts={false}
+                      />
+                    )}
+                  </td>
+                  <td className="px-2 py-2">
+                    <Controller
+                      control={control}
+                      name={`lines.${index}.wbsNodeId`}
+                      render={({ field }) => (
+                        <WbsLeafSelect
+                          value={field.value}
+                          options={wbs}
+                          saved={savedWbs ?? null}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
                   </td>
                   <td className="px-2 py-3">{meta?.unitCode ?? terminology.labels.notSet}</td>
                   <td className="px-2 py-2">

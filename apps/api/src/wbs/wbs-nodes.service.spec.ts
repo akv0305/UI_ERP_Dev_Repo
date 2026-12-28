@@ -456,3 +456,30 @@ describe('WbsNodesService BoQ in-use checks (PD-057 W-3)', () => {
     );
   });
 });
+
+describe('WbsNodesService.deactivate with purchase documents', () => {
+  it('refuses an element used by lines of open indents or purchase orders', async () => {
+    const { tx, recorder, service } = setup();
+    tx.wbsNode.findFirst.mockResolvedValue(nodeRow());
+    // Active children, BoQ lines, then document lines.
+    tx.wbsNode.count.mockResolvedValueOnce(0).mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+
+    await expect(codeOf(service.deactivate(PROJECT, NODE_ID, ACTOR, globalAccess()))).resolves.toBe(
+      'WBS_IN_USE',
+    );
+    expect(recorder.committed).toEqual([]);
+    expect(tx.wbsNode.count).toHaveBeenLastCalledWith({
+      where: {
+        id: NODE_ID,
+        OR: [
+          { indentLines: { some: { indent: { status: { not: 'CANCELLED' } } } } },
+          {
+            purchaseOrderLines: {
+              some: { purchaseOrder: { status: { notIn: ['CANCELLED', 'SUPERSEDED'] } } },
+            },
+          },
+        ],
+      },
+    });
+  });
+});

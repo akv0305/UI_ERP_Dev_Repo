@@ -13,6 +13,10 @@ import {
 } from '@nestjs/common';
 import {
   ApprovePurchaseOrderRequest,
+  BudgetRequest,
+  WbsLeafOptionsQuery,
+  type BudgetResponse,
+  type WbsLeafOptionsResponse,
   CancelPurchaseOrderRequest,
   CreatePurchaseOrderRequest,
   PurchaseOrderComparisonFormQuery,
@@ -100,6 +104,25 @@ export class PurchaseOrdersController {
     @Req() request: Request,
   ): Promise<PurchaseOrderVendorDetails> {
     return this.options.vendorDetails(query, accessOf(request));
+  }
+
+  @Get('wbs-options')
+  @RequirePermissions('purchase.purchaseOrders.manage')
+  wbsOptions(
+    @Query(new ZodValidationPipe(WbsLeafOptionsQuery)) query: WbsLeafOptionsQuery,
+    @Req() request: Request,
+  ): Promise<WbsLeafOptionsResponse> {
+    return this.purchaseOrders.wbsOptions(query.projectId, accessOf(request));
+  }
+
+  @Post('budget')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('purchase.purchaseOrders.manage')
+  budget(
+    @Body(new ZodValidationPipe(BudgetRequest)) body: BudgetRequest,
+    @Req() request: Request,
+  ): Promise<BudgetResponse> {
+    return this.purchaseOrders.budget(body, accessOf(request));
   }
 
   @Get('item-options')
