@@ -111,6 +111,10 @@ model User {
   createdWbsNodes     WbsNode[]     @relation("WbsNodeCreatedBy")
   updatedWbsNodes     WbsNode[]     @relation("WbsNodeUpdatedBy")
 
+  createdBoqRevisions   BoqRevision[] @relation("BoqRevisionCreatedBy")
+  updatedBoqRevisions   BoqRevision[] @relation("BoqRevisionUpdatedBy")
+  submittedBoqRevisions BoqRevision[] @relation("BoqRevisionSubmittedBy")
+
   @@map("users")
 }
 
@@ -355,6 +359,7 @@ model Project {
   purchaseOrders  PurchaseOrder[]
   employees       Employee[]
   wbsNodes        WbsNode[]
+  boqRevisions    BoqRevision[]
   sessionContexts Session[]        @relation("SessionCurrentProject")
 
   @@index([companyId])
@@ -501,6 +506,7 @@ model Item {
   enquiryLines       EnquiryLine[]
   quotationLines     QuotationLine[]
   purchaseOrderLines PurchaseOrderLine[]
+  boqLines           BoqLine[]
 
   @@index([categoryId])
   @@index([unitId])
@@ -1233,6 +1239,7 @@ model PurchaseOrderTerm {
 
 enum ApprovalDocumentType {
   PURCHASE_ORDER
+  BOQ
 }
 
 /// Which PO value the route compares with the level amounts (OQ-109).
@@ -1264,6 +1271,8 @@ enum NotificationKind {
   PURCHASE_ORDER_APPROVED
   PURCHASE_ORDER_REJECTED
   PURCHASE_ORDER_CANCELLED
+  BOQ_APPROVED
+  BOQ_REJECTED
 }
 
 /// Approval workflow version (PD-054). Saving creates a new version; one current per document type + company
@@ -1283,6 +1292,7 @@ model ApprovalWorkflow {
   createdBy      User                    @relation("ApprovalWorkflowCreatedBy", fields: [createdById], references: [id])
   levels         ApprovalWorkflowLevel[]
   purchaseOrders PurchaseOrder[]
+  boqRevisions   BoqRevision[]
 
   @@unique([documentType, companyId, version], map: "approval_workflows_version_key")
   @@index([companyId])
@@ -1311,7 +1321,8 @@ model ApprovalWorkflowLevel {
 /// PO reaches the level (PD-054). At most one Pending / On hold step per PO (partial unique index).
 model ApprovalStep {
   id              String             @id @default(uuid()) @db.Uuid
-  purchaseOrderId String             @db.Uuid
+  purchaseOrderId String?            @db.Uuid
+  boqRevisionId   String?            @db.Uuid
   cycleNo         Int                @db.SmallInt
   levelNo         Int                @db.SmallInt
   roleId          String             @db.Uuid
@@ -1329,7 +1340,8 @@ model ApprovalStep {
   createdAt       DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
 
-  purchaseOrder PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id])
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  boqRevision   BoqRevision?   @relation(fields: [boqRevisionId], references: [id], onDelete: Restrict)
   role          Role           @relation("ApprovalStepRole", fields: [roleId], references: [id])
   routedRole    Role?          @relation("ApprovalStepRoutedRole", fields: [routedRoleId], references: [id])
   approver      User?          @relation("ApprovalStepApprover", fields: [approverId], references: [id])
@@ -1338,6 +1350,7 @@ model ApprovalStep {
   notifications Notification[]
 
   @@unique([purchaseOrderId, cycleNo, levelNo])
+  @@unique([boqRevisionId, cycleNo, levelNo])
   @@index([approverId, status])
   @@map("approval_steps")
 }
@@ -1372,6 +1385,7 @@ model Notification {
   userId          String           @db.Uuid
   kind            NotificationKind
   purchaseOrderId String?          @db.Uuid
+  boqRevisionId   String?          @db.Uuid
   approvalStepId  String?          @db.Uuid
   createdAt       DateTime         @default(now()) @db.Timestamptz(3)
   readAt          DateTime?        @db.Timestamptz(3)
@@ -1379,6 +1393,7 @@ model Notification {
   user          User           @relation(fields: [userId], references: [id])
   purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
   approvalStep  ApprovalStep?  @relation(fields: [approvalStepId], references: [id])
+  boqRevision   BoqRevision?   @relation(fields: [boqRevisionId], references: [id])
 
   @@index([userId, readAt])
   @@map("notifications")
@@ -1494,9 +1509,71 @@ model WbsNode {
   children  WbsNode[]    @relation("WbsNodeParent")
   createdBy User         @relation("WbsNodeCreatedBy", fields: [createdById], references: [id])
   updatedBy User         @relation("WbsNodeUpdatedBy", fields: [updatedById], references: [id])
+  boqLines  BoqLine[]
 
   @@index([parentId])
   @@index([templateId])
   @@index([projectId])
   @@map("wbs_nodes")
+}
+
+enum BoqRevisionStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  SUPERSEDED
+}
+
+/// Material BoQ of a project (G-15, PD-057). revisionNo 0, 1, 2…; one open (DRAFT / SUBMITTED /
+/// REJECTED) and one APPROVED revision per project (partial unique indexes in the migration).
+model BoqRevision {
+  id                 String            @id @default(uuid()) @db.Uuid
+  projectId          String            @db.Uuid
+  revisionNo         Int               @db.SmallInt
+  status             BoqRevisionStatus @default(DRAFT)
+  subtotal           Decimal           @default(0) @db.Decimal(18, 2)
+  remarks            String?
+  approvalWorkflowId String?           @db.Uuid
+  approvalCycle      Int               @default(0) @db.SmallInt
+  submittedAt        DateTime?         @db.Timestamptz(3)
+  submittedById      String?           @db.Uuid
+  approvedAt         DateTime?         @db.Timestamptz(3)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
+  createdById        String            @db.Uuid
+  updatedById        String            @db.Uuid
+
+  project          Project           @relation(fields: [projectId], references: [id])
+  approvalWorkflow ApprovalWorkflow? @relation(fields: [approvalWorkflowId], references: [id], onDelete: Restrict)
+  submittedBy      User?             @relation("BoqRevisionSubmittedBy", fields: [submittedById], references: [id])
+  createdBy        User              @relation("BoqRevisionCreatedBy", fields: [createdById], references: [id])
+  updatedBy        User              @relation("BoqRevisionUpdatedBy", fields: [updatedById], references: [id])
+  lines            BoqLine[]
+  approvalSteps    ApprovalStep[]
+  notifications    Notification[]
+
+  @@unique([projectId, revisionNo])
+  @@map("boq_revisions")
+}
+
+/// One item on one WBS leaf element of a revision. amount = quantity x rate, half-up to paisa.
+model BoqLine {
+  id         String  @id @default(uuid()) @db.Uuid
+  revisionId String  @db.Uuid
+  wbsNodeId  String  @db.Uuid
+  itemId     String  @db.Uuid
+  quantity   Decimal @db.Decimal(18, 3)
+  rate       Decimal @db.Decimal(18, 4)
+  amount     Decimal @db.Decimal(18, 2)
+  remarks    String?
+
+  revision BoqRevision @relation(fields: [revisionId], references: [id])
+  wbsNode  WbsNode     @relation(fields: [wbsNodeId], references: [id])
+  item     Item        @relation(fields: [itemId], references: [id])
+
+  @@unique([revisionId, wbsNodeId, itemId])
+  @@index([wbsNodeId])
+  @@index([itemId])
+  @@map("boq_lines")
 }

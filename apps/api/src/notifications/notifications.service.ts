@@ -12,6 +12,9 @@ const notificationInclude = {
   purchaseOrder: {
     select: { id: true, number: true, revisionNo: true, vendor: { select: { legalName: true } } },
   },
+  boqRevision: {
+    select: { id: true, revisionNo: true, projectId: true, project: { select: { code: true } } },
+  },
   approvalStep: { select: { levelNo: true, status: true, approverId: true } },
 } satisfies Prisma.NotificationInclude;
 
@@ -76,6 +79,14 @@ function toResponse(row: NotificationRow, userId: string): NotificationResponse 
             revisionNo: row.purchaseOrder.revisionNo,
             vendorName: row.purchaseOrder.vendor.legalName,
           },
+    boq: row.boqRevision
+      ? {
+          id: row.boqRevision.id,
+          revisionNo: row.boqRevision.revisionNo,
+          projectId: row.boqRevision.projectId,
+          projectCode: row.boqRevision.project.code,
+        }
+      : null,
   };
 }
 

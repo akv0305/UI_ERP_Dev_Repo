@@ -1,14 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { NotificationKind, Prisma } from '@prisma/client';
 import {
-  ADMINISTRATOR_ROLE_CODE,
   type ApprovalAmountBasis,
   type ApprovalRoleSummary,
   type ApprovalRouteAdminActions,
   type ApprovalRouteHigherRole,
   type ApprovalRouteNextLevel,
   type ApprovalRouteResponse,
-  type ApprovalRouteStepResponse,
   type ReassignApproverRequest,
   type RouteToHigherRoleRequest,
 } from '@uie/contracts';
@@ -23,7 +21,6 @@ import {
   planSubmit,
   reconcileStep,
   routeAmount,
-  type AdvanceResult,
   type Holder,
   type HoldersByLevel,
   type ReconcileAction,
@@ -31,13 +28,27 @@ import {
   type StepChange,
 } from './approval-route';
 import {
+  administratorIds,
+  approverIdsOf,
+  effectiveRoleId,
+  holdersWithin,
+  levelOfStep,
+  nextLevelOf,
+  previewStep,
+  stepInclude,
+  stepValues,
+  toStepResponse,
+  unwrap,
+  type StepRow,
+  type Tx,
+} from './approval-steps';
+import { reconcileBoqSteps } from '../boq/boq-reconcile';
+import {
   NO_APPROVAL_WORKFLOW_MESSAGE,
   noApprovalWorkflow,
   notYourStep,
   routeError,
 } from './purchase-order-approval-errors';
-
-type Tx = Prisma.TransactionClient;
 
 /** What the approval rules read from a purchase order (PurchaseOrderWithDetails fits). */
 export interface ApprovalSubject {
@@ -96,13 +107,6 @@ interface PurchaseOrderRef {
   submittedById: string | null;
 }
 
-const stepInclude = {
-  role: { select: { id: true, code: true, name: true } },
-  approver: { select: { id: true, displayName: true } },
-} satisfies Prisma.ApprovalStepInclude;
-
-type StepRow = Prisma.ApprovalStepGetPayload<{ include: typeof stepInclude }>;
-
 const OPEN_STEP_STATUSES = ['WAITING', 'PENDING', 'ON_HOLD'] as const;
 const ROUTE_CHANGED = 'This approval level was changed by someone else. Reload and try again.';
 const NO_OPEN_LEVEL = 'This purchase order has no level waiting for an approver.';
@@ -110,159 +114,6 @@ const NOT_ON_HOLD = 'Only a level on hold can be routed to a higher role.';
 
 function totalsOf(po: ApprovalSubject): { subtotal: string; grandTotal: string } {
   return { subtotal: po.subtotal.toFixed(2), grandTotal: po.grandTotal.toFixed(2) };
-}
-
-function unwrap(result: AdvanceResult): { changes: StepChange[]; finished: boolean } {
-  if (!result.ok) {
-    throw routeError(result.problem.code, result.problem.message);
-  }
-
-  return { changes: result.changes, finished: result.finished };
-}
-
-function levelOfStep(step: StepRow): RouteLevel {
-  return {
-    levelNo: step.levelNo,
-    roleId: step.roleId,
-    roleCode: step.role.code,
-    roleName: step.role.name,
-    minAmount: step.minAmount.toFixed(2),
-    makerCountsAsApproved: false,
-  };
-}
-
-function nextLevelOf(
-  level: RouteLevel,
-  holders: HoldersByLevel,
-  makerId: string,
-): ApprovalRouteNextLevel {
-  return {
-    levelNo: level.levelNo,
-    role: { id: level.roleId, code: level.roleCode, name: level.roleName },
-    candidates: candidatesFor(level, holders, makerId),
-  };
-}
-
-/** The role a level is checked against: the routed role once the Administrator routed it (OQ-119). */
-function effectiveRoleId(step: { roleId: string; routedRoleId: string | null }): string {
-  return step.routedRoleId ?? step.roleId;
-}
-
-function stepValues(change: StepChange, actorId: string, now: Date) {
-  if (change.status === 'PENDING') {
-    return {
-      status: 'PENDING' as const,
-      approverId: change.approverId,
-      assignedAt: now,
-      assignedById: actorId,
-    };
-  }
-
-  if (change.status === 'ON_HOLD') {
-    return {
-      status: 'ON_HOLD' as const,
-      approverId: null,
-      assignedAt: null,
-      assignedById: null,
-    };
-  }
-
-  return {
-    status: 'APPROVED' as const,
-    approverId: change.approverId,
-    decision: change.decision ?? ('APPROVED' as const),
-    decidedAt: now,
-    decidedById: change.approverId,
-  };
-}
-
-function toStepResponse(
-  step: StepRow,
-  routedRoles: ReadonlyMap<string, ApprovalRoleSummary>,
-): ApprovalRouteStepResponse {
-  return {
-    levelNo: step.levelNo,
-    role: step.role,
-    minAmount: step.minAmount.toFixed(2),
-    status: step.status,
-    approver: step.approver,
-    decision: step.decision,
-    decidedAt: step.decidedAt?.toISOString() ?? null,
-    remarks: step.remarks,
-    routedRole: step.routedRoleId === null ? null : (routedRoles.get(step.routedRoleId) ?? null),
-    routeReason: step.routeReason,
-  };
-}
-
-function previewStep(level: RouteLevel): ApprovalRouteStepResponse {
-  return {
-    levelNo: level.levelNo,
-    role: { id: level.roleId, code: level.roleCode, name: level.roleName },
-    minAmount: level.minAmount,
-    status: 'WAITING',
-    approver: null,
-    decision: null,
-    decidedAt: null,
-    remarks: null,
-    routedRole: null,
-    routeReason: null,
-  };
-}
-
-/** Approvers already recorded as Approved in the loaded cycle (OQ-100 b). */
-function approverIdsOf(steps: readonly StepRow[]): string[] {
-  return steps.flatMap((row) =>
-    row.status === 'APPROVED' && row.approverId !== null ? [row.approverId] : [],
-  );
-}
-
-/**
- * Active holders of a role on GLOBAL / the project's company / the project, never site-only: the same
- * rule as AccessService.findUsersWithRoleCovering, but read through `db` so a transaction sees its own
- * role changes (OQ-99, OQ-117).
- */
-async function holdersWithin(
-  db: Tx,
-  roleId: string,
-  companyId: string,
-  projectId: string,
-): Promise<Holder[]> {
-  const rows = await db.userRole.findMany({
-    where: {
-      roleId,
-      role: { isActive: true },
-      user: { isActive: true },
-      OR: [
-        { scopeType: 'GLOBAL' },
-        { scopeType: 'COMPANY', companyId },
-        { scopeType: 'PROJECT', projectId },
-      ],
-    },
-    select: { user: { select: { id: true, displayName: true } } },
-    orderBy: { user: { username: 'asc' } },
-  });
-  const found = new Map<string, Holder>();
-
-  for (const row of rows) {
-    found.set(row.user.id, { id: row.user.id, displayName: row.user.displayName });
-  }
-
-  return [...found.values()];
-}
-
-/** Active users holding the Administrator role (OQ-118). */
-async function administratorIds(db: Tx): Promise<string[]> {
-  const rows = await db.user.findMany({
-    where: {
-      isActive: true,
-      roles: {
-        some: { scopeType: 'GLOBAL', role: { code: ADMINISTRATOR_ROLE_CODE, isActive: true } },
-      },
-    },
-    select: { id: true },
-  });
-
-  return rows.map((row) => row.id);
 }
 
 /**
@@ -681,6 +532,8 @@ export class PurchaseOrderApprovalsService {
     actorId: string,
     scope: { userId?: string; roleId?: string },
   ): Promise<void> {
+    await reconcileBoqSteps(tx, this.audit, actorId, scope);
+
     const pending: Prisma.ApprovalStepWhereInput = { status: 'PENDING' };
 
     if (scope.userId !== undefined) {
@@ -692,7 +545,7 @@ export class PurchaseOrderApprovalsService {
     }
 
     const steps = await tx.approvalStep.findMany({
-      where: { OR: [{ status: 'ON_HOLD' }, pending] },
+      where: { purchaseOrderId: { not: null }, OR: [{ status: 'ON_HOLD' }, pending] },
       orderBy: [{ purchaseOrderId: 'asc' }, { levelNo: 'asc' }],
       include: stepInclude,
     });
@@ -703,7 +556,7 @@ export class PurchaseOrderApprovalsService {
 
     const orders = await tx.purchaseOrder.findMany({
       where: {
-        id: { in: [...new Set(steps.map((row) => row.purchaseOrderId))] },
+        id: { in: [...new Set(steps.map((row) => row.purchaseOrderId as string))] },
         status: 'SUBMITTED',
       },
       select: {
@@ -717,7 +570,7 @@ export class PurchaseOrderApprovalsService {
     const orderById = new Map(orders.map((row) => [row.id, row]));
 
     for (const step of steps) {
-      const po = orderById.get(step.purchaseOrderId);
+      const po = orderById.get(step.purchaseOrderId as string);
 
       if (po === undefined || po.approvalCycle !== step.cycleNo) {
         continue;

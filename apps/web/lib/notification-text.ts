@@ -36,11 +36,22 @@ export function actorAtText(
     : `${actor.displayName}${t.separator}${formatDateTime(at)}`;
 }
 
+/** Shared kinds are worded for the document the notification is about. */
+export function notificationTitle(item: NotificationResponse): string {
+  const boqTitles = t.boqKinds as Partial<Record<NotificationResponse['kind'], string>>;
+
+  return (item.boq ? boqTitles[item.kind] : undefined) ?? t.kinds[item.kind];
+}
+
 export function notificationDetail(item: NotificationResponse): string {
   const parts: string[] = [];
 
   if (item.purchaseOrder !== null) {
     parts.push(poNumberText(item.purchaseOrder), item.purchaseOrder.vendorName);
+  }
+
+  if (item.boq) {
+    parts.push(`${t.boqPrefix} ${item.boq.projectCode} ${t.revisionPrefix}${item.boq.revisionNo}`);
   }
 
   if (item.levelNo !== null) {

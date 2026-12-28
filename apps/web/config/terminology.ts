@@ -52,6 +52,7 @@ export const terminology = {
     planning: 'Planning',
     wbs: 'WBS',
     wbsTemplates: 'WBS Templates',
+    boq: 'BoQ',
     masters: 'Masters',
     companies: 'Companies',
     projects: 'Projects',
@@ -334,6 +335,7 @@ export const terminology = {
       ApprovalWorkflow: 'Approval workflow',
       WbsTemplate: 'WBS template',
       WbsNode: 'WBS element',
+      BoqRevision: 'BoQ revision',
     },
     fields: {
       username: 'Username',
@@ -365,7 +367,7 @@ export const terminology = {
     subtitle:
       'Who approves each document, by value. Each save creates a new version; documents already submitted keep their route.',
     allCompanies: 'All companies',
-    documentTypes: { PURCHASE_ORDER: 'Purchase orders' },
+    documentTypes: { PURCHASE_ORDER: 'Purchase orders', BOQ: 'Material BoQ' },
     amountBases: {
       NET_AMOUNT: 'Net amount (lines after discount, before GST and charges)',
       GRAND_TOTAL: 'Grand total (with GST and charges)',
@@ -459,7 +461,16 @@ export const terminology = {
       PURCHASE_ORDER_APPROVED: 'Purchase order approved',
       PURCHASE_ORDER_REJECTED: 'Purchase order rejected',
       PURCHASE_ORDER_CANCELLED: 'Purchase order cancelled',
+      BOQ_APPROVED: 'BoQ approved',
+      BOQ_REJECTED: 'BoQ rejected',
     },
+    /** Titles for BoQ notifications whose kind is shared with purchase orders. */
+    boqKinds: {
+      APPROVAL_PENDING: 'BoQ waiting for your approval',
+      APPROVAL_ON_HOLD: 'BoQ approval on hold',
+      APPROVER_NEEDED: 'Approver needed for a BoQ',
+    },
+    boqPrefix: 'BoQ',
   },
   homeInbox: {
     awaitingTitle: 'Waiting for my approval',
@@ -2140,6 +2151,8 @@ export const terminology = {
     INVALID_WBS_PARENT: 'The parent element does not belong to this WBS. Reload the page.',
     WBS_MAX_LEVEL: 'A WBS can have at most four levels.',
     WBS_NOT_EMPTY: 'This WBS already has elements. Copy and import work only on an empty WBS.',
+    WBS_IN_USE:
+      'This WBS element has BoQ lines, so it cannot be deactivated or given child elements.',
     DUPLICATE_ITEM: 'An item with the same description, size and unit already exists.',
     INVALID_CATEGORY: 'The selected category (group) is not available. Choose an active one.',
     INVALID_UNIT: 'The selected unit is not available. Choose an active one.',

@@ -4,6 +4,7 @@ import {
   badgeText,
   levelText,
   notificationDetail,
+  notificationTitle,
   poNumberText,
 } from './notification-text';
 
@@ -31,6 +32,27 @@ describe('notification text', () => {
       'Ravi · 16-11-2026 10:30',
     );
     expect(actorAtText(null, null, '-')).toBe('-');
+  });
+
+  it('words a BoQ notification for the BoQ', () => {
+    const item = {
+      id: '11111111-1111-4111-8111-111111111111',
+      kind: 'APPROVAL_PENDING' as const,
+      createdAt: '2026-11-16T05:00:00.000Z',
+      readAt: null,
+      actionNeeded: true,
+      levelNo: 1,
+      purchaseOrder: null,
+      boq: {
+        id: '22222222-2222-4222-8222-222222222222',
+        revisionNo: 1,
+        projectId: '33333333-3333-4333-8333-333333333333',
+        projectCode: 'TDV',
+      },
+    };
+
+    expect(notificationTitle(item)).toBe('BoQ waiting for your approval');
+    expect(notificationDetail(item)).toBe('BoQ TDV R1 · Level 1 · 16-11-2026 10:30');
   });
 
   it('joins PO, vendor, level and time', () => {

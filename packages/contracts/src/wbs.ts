@@ -12,6 +12,7 @@ export const WBS_ERROR_CODES = [
   'INVALID_WBS_PARENT',
   'WBS_MAX_LEVEL',
   'WBS_NOT_EMPTY',
+  'WBS_IN_USE',
 ] as const;
 
 export type WbsErrorCode = (typeof WBS_ERROR_CODES)[number];

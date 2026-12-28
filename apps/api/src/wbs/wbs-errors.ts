@@ -26,6 +26,14 @@ export function wbsNotEmpty(): ApiError {
   );
 }
 
+export function wbsInUse(): ApiError {
+  return new ApiError(
+    HttpStatus.CONFLICT,
+    'WBS_IN_USE',
+    'This WBS element has BoQ lines, so it cannot be deactivated or given child elements',
+  );
+}
+
 /** A concurrent insert can still hit a unique index; on wbs_nodes the only one is the code. */
 export async function guardWbsCode<T>(work: () => Promise<T>): Promise<T> {
   try {

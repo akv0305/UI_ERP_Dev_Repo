@@ -27,3 +27,4 @@
 | Tree master (parent/children), copy from template | apps/api/src/wbs/ (wbs-nodes.service.ts + spec, inTreeOrder in wbs.mapper.ts) |
 | Tree screen (expand/collapse, node dialog) | apps/web/app/(app)/planning/_components/wbs-tree-table.tsx, wbs-node-dialog.tsx; apps/web/lib/wbs-tree.ts |
 | Excel import, hierarchy (API + screen) | apps/api/src/wbs/import/; packages/contracts/src/wbs-import.ts; apps/web/app/(app)/planning/_components/wbs-import-client.tsx |
+| Approval route for a second document type | apps/api/src/boq/boq-approvals.service.ts, boq-reconcile.ts; purchase-order-approvals/approval-steps.ts, approval-route.ts |

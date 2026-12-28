@@ -42,6 +42,18 @@ leaf elements, the WBS element carried on indent and purchase order lines, and a
 - Material budget lines (item, quantity Decimal(18,3), rate Decimal(18,4), remarks) on WBS leaf nodes (W-1, W-3).
 - Line amount rounded half-up to paisa, then summed; arithmetic server-side (PD-006).
 - Approval by BoQ value through Approval Workflows; revisions and SUPERSEDED as in W-5.
+- Tables `boq_revisions` (DRAFT, SUBMITTED, APPROVED, REJECTED, SUPERSEDED; one open and one approved per
+  project) and `boq_lines` (unique revision + element + item). Migration 20261228100000_g15_boq.
+- API (`apps/api/src/boq/`): GET `projects/:projectId/boq` (approved + open, node totals, canManage);
+  POST `projects/:projectId/boq/draft`; `boq-revisions/:id` GET, `/lines` POST, `/lines/:lineId` PATCH,
+  `/lines/:lineId/remove`, `/submit`, `/approve`, `/reject`, `/approval-route` (+ `/reassign`,
+  `/route-higher`). Contract `boq.ts`.
+- Approval: workflow document type BOQ; `ApprovalStep` belongs to a PO or a BoQ revision (CHECK). Same route
+  functions and rules as PO (OQ-94..OQ-119). Amount = subtotal for either amount basis.
+  `boq-approvals.service.ts` mirrors the PO approval service; shared step helpers are in
+  `purchase-order-approvals/approval-steps.ts`; user / role saves re-check BoQ levels (`boq-reconcile.ts`).
+- WBS: an element with lines of a DRAFT / SUBMITTED / REJECTED / APPROVED revision cannot be deactivated or
+  given a child (WBS_IN_USE).
 
 ## Links to existing modules
 - Indent lines and direct-PO lines carry the WBS leaf once the project has an APPROVED BoQ (W-6).
@@ -72,7 +84,7 @@ leaf elements, the WBS element carried on indent and purchase order lines, and a
 Breakdown of 2, 3, 5 and 6 is proposed; each prompt's own text is binding.
 - [x] 1. Design docs; WBS schema, contracts, permissions, API (no screens)
 - [x] 2. WBS and WBS Template screens; WBS import (no schema change)
-- [ ] 3. BoQ backend: schema, revisions, approval ladder, in-use checks
+- [x] 3. BoQ backend: schema, revisions, approval ladder, in-use checks
 - [ ] 4. BoQ screens and BoQ import
 - [ ] 5. WBS on indent / direct-PO lines, budget warning, remaining in-use checks
 - [ ] 6. Planning view (PD-005)
@@ -113,6 +125,7 @@ Read on dev/G-15 before prompt 1 (at d3b1d73).
 - `approval-workflows/` (matrix API, permissions administration.approvalMatrix.view / .manage).
 - schema.prisma: `enum ApprovalDocumentType { PURCHASE_ORDER }`; `ApprovalWorkflow.documentType` of that enum;
   contract `APPROVAL_DOCUMENT_TYPES` in `approval-workflows.ts`.
+- Since prompt 3 `purchaseOrderId` is nullable and `boqRevisionId` was added (below was read before it):
 - `ApprovalStep.purchaseOrderId` is NOT NULL with FK to PurchaseOrder; `@@unique([purchaseOrderId, cycleNo, levelNo])`;
   partial unique index `approval_steps_one_open_per_po` (PENDING / ON_HOLD), migration 20261105141750.
 - PO side: `PurchaseOrder.approvalWorkflowId`, `approvalCycle`, `approvalSteps`.
@@ -159,3 +172,21 @@ Prompt 2:
 - Expand / collapse rules are in `apps/web/lib/wbs-tree.ts` (web tests run from lib); the tree component is in
   `app/(app)/planning/_components/`.
 - "Copy from template" lists the first 100 active templates by name.
+
+Prompt 3:
+- Added a menu entry "BoQ" with a placeholder page (permission rows come from navigation), and wording for the
+  BOQ document type, BoQ notifications and WBS_IN_USE, because the new codes reach existing screens.
+- BoQ notifications reuse APPROVAL_PENDING / APPROVAL_ON_HOLD / APPROVER_NEEDED (worded for BoQ when the row
+  has a BoQ); new kinds BOQ_APPROVED and BOQ_REJECTED.
+- The inbox returns BoQ steps in separate lists (`boqAwaitingMe`, `boqOnHold`), so PO items are unchanged.
+- No cancel / discard of a BoQ revision and no recall after Submit: neither was asked for.
+- Quantity decimals follow the item's unit (as indents).
+- Submit re-checks that there is at least one line, not each item again (an item deactivated after it was added,
+  or copied from the approved revision, stays).
+- Reactivating a child under an element that has BoQ lines is also refused (leaf rule).
+- Screen wording for the BoQ error codes is left to prompt 4.
+
+For prompt 4:
+- Home shows no BoQ rows yet, and a BoQ notification opens nothing (there is no BoQ page).
+- The Approval matrix screen can show and edit a BOQ workflow but cannot create the first one; its
+  "override / all companies" logic does not look at the document type.

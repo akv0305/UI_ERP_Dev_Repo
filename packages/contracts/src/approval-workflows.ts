@@ -4,7 +4,7 @@ import { QUOTATION_AMOUNT_PATTERN } from './quotations';
 import { OptionalText, optional } from './validators';
 
 /** Documents that go through an approval workflow (PD-054). Purchase orders first. */
-export const APPROVAL_DOCUMENT_TYPES = ['PURCHASE_ORDER'] as const;
+export const APPROVAL_DOCUMENT_TYPES = ['PURCHASE_ORDER', 'BOQ'] as const;
 export const ApprovalDocumentType = z.enum(APPROVAL_DOCUMENT_TYPES);
 export type ApprovalDocumentType = z.infer<typeof ApprovalDocumentType>;
 

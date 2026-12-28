@@ -4,6 +4,7 @@ import { AccessModule } from './access/access.module';
 import { ApprovalWorkflowsModule } from './approval-workflows/approval-workflows.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { BoqModule } from './boq/boq.module';
 import { CompaniesModule } from './companies/companies.module';
 import { ComparisonsModule } from './comparisons/comparisons.module';
 import { EnquiriesModule } from './enquiries/enquiries.module';
@@ -54,6 +55,7 @@ import { WbsModule } from './wbs/wbs.module';
     ApprovalWorkflowsModule,
     NotificationsModule,
     WbsModule,
+    BoqModule,
   ],
 })
 export class AppModule {}

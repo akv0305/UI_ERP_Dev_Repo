@@ -17,6 +17,8 @@ export const ALL_PERMISSIONS = [
   'stores.rejectedMaterialReturns.view',
   'planning.wbs.view',
   'planning.wbs.manage',
+  'planning.boq.view',
+  'planning.boq.manage',
   'planning.wbsTemplates.view',
   'planning.wbsTemplates.manage',
   'masters.companies.view',

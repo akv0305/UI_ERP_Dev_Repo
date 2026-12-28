@@ -33,6 +33,7 @@ export const AUDIT_ENTITY_TYPES = [
   'Employee',
   'WbsTemplate',
   'WbsNode',
+  'BoqRevision',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];

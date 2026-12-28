@@ -28,7 +28,7 @@ import {
   canManageWbsTemplates,
   PROJECT_WBS_PERMISSIONS,
 } from './wbs-access';
-import { guardWbsCode, invalidWbsParent, wbsMaxLevel, wbsNotEmpty } from './wbs-errors';
+import { guardWbsCode, invalidWbsParent, wbsInUse, wbsMaxLevel, wbsNotEmpty } from './wbs-errors';
 import { inTreeOrder, toWbsNodeAuditSnapshot, toWbsNodeResponse } from './wbs.mapper';
 
 const ENTITY = 'WBS element';
@@ -368,7 +368,9 @@ export class WbsNodesService {
       throw hasActiveChildren('WBS elements');
     }
 
-    // G-15 prompt 3/5: in-use check (BoQ lines, open indent lines, PO lines on this element)
+    await this.assertNoBoqLines(tx, node.id);
+
+    // G-15 prompt 5: in-use check (open indent lines, PO lines on this element)
   }
 
   private async assertCanReactivate(
@@ -386,6 +388,23 @@ export class WbsNodesService {
       if (!parent.isActive) {
         throw parentInactive('parent WBS element');
       }
+
+      // The parent may have been given BoQ lines while this child was inactive (leaf rule, W-3).
+      await this.assertNoBoqLines(tx, parent.id);
+    }
+  }
+
+  /** BoQ lines of any revision that is not superseded keep the element a leaf and in place. */
+  private async assertNoBoqLines(tx: Prisma.TransactionClient, nodeId: string): Promise<void> {
+    const used = await tx.wbsNode.count({
+      where: {
+        id: nodeId,
+        boqLines: { some: { revision: { status: { not: 'SUPERSEDED' } } } },
+      },
+    });
+
+    if (used > 0) {
+      throw wbsInUse();
     }
   }
 
@@ -413,7 +432,7 @@ export class WbsNodesService {
       throw wbsMaxLevel(MAX_WBS_LEVEL);
     }
 
-    // G-15 prompt 3/5: in-use check (no child under an element that has BoQ lines)
+    await this.assertNoBoqLines(tx, parent.id);
 
     return parent.level + 1;
   }

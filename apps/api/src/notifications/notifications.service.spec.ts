@@ -174,3 +174,39 @@ describe('ApprovalInboxService', () => {
     expect(result.onHold?.[0]?.status).toBe('ON_HOLD');
   });
 });
+
+describe('ApprovalInboxService with BoQ steps', () => {
+  it('returns BoQ steps of the current cycle apart from purchase orders', async () => {
+    const boqRow = (cycleNo: number) => ({
+      cycleNo,
+      levelNo: 1,
+      status: 'PENDING',
+      routedRoleId: null,
+      assignedAt: null,
+      role: { id: OTHER, code: 'PM', name: 'Project Manager' },
+      purchaseOrder: null,
+      boqRevision: {
+        id: PO_ID,
+        revisionNo: 1,
+        approvalCycle: 2,
+        projectId: PO_ID,
+        subtotal: { toFixed: () => '1000.00' },
+        submittedAt: null,
+        project: { code: 'TDV' },
+        submittedBy: null,
+      },
+    });
+    const findMany = jest.fn();
+    findMany.mockResolvedValue([boqRow(2), boqRow(1)]);
+    const service = new ApprovalInboxService({
+      approvalStep: { findMany },
+    } as unknown as PrismaService);
+
+    const result = await service.inbox(ME, false);
+
+    expect(result.awaitingMe).toEqual([]);
+    expect(result.boqAwaitingMe).toHaveLength(1);
+    expect(result.boqAwaitingMe[0]?.boq).toMatchObject({ projectCode: 'TDV', revisionNo: 1 });
+    expect(result.boqOnHold).toBeNull();
+  });
+});

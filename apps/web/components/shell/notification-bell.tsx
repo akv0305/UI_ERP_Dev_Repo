@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { terminology } from '@/config/terminology';
 import { apiRead, apiRequest } from '@/lib/api/client';
-import { badgeText, notificationDetail } from '@/lib/notification-text';
+import { badgeText, notificationDetail, notificationTitle } from '@/lib/notification-text';
 import { cn } from '@/lib/utils';
 
 const t = terminology.notificationCenter;
@@ -119,7 +119,7 @@ export function NotificationBell({ count }: NotificationBellProps) {
                         item.readAt === null ? 'font-semibold' : 'font-normal',
                       )}
                     >
-                      {t.kinds[item.kind]}
+                      {notificationTitle(item)}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {notificationDetail(item)}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApprovalRoleSummary } from './approval-workflows';
+import { ApprovalInboxBoqItem, NotificationBoqSummary } from './boq';
 import { IndentActorSummary } from './indents';
 
 /** Same values as the Prisma enum NotificationKind (G-12 migration). */
@@ -10,6 +11,8 @@ export const NOTIFICATION_KINDS = [
   'PURCHASE_ORDER_APPROVED',
   'PURCHASE_ORDER_REJECTED',
   'PURCHASE_ORDER_CANCELLED',
+  'BOQ_APPROVED',
+  'BOQ_REJECTED',
 ] as const;
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
@@ -34,6 +37,8 @@ export const NotificationResponse = z.object({
   actionNeeded: z.boolean(),
   levelNo: z.number().int().nullable(),
   purchaseOrder: NotificationPurchaseOrderSummary.nullable(),
+  /** Set instead of purchaseOrder for a BoQ notification. */
+  boq: NotificationBoqSummary.nullable().optional(),
 });
 export type NotificationResponse = z.infer<typeof NotificationResponse>;
 
@@ -72,5 +77,8 @@ export type ApprovalInboxItem = z.infer<typeof ApprovalInboxItem>;
 export const ApprovalInboxResponse = z.object({
   awaitingMe: z.array(ApprovalInboxItem),
   onHold: z.array(ApprovalInboxItem).nullable(),
+  /** BoQ revisions, same rules as the purchase order lists. */
+  boqAwaitingMe: z.array(ApprovalInboxBoqItem),
+  boqOnHold: z.array(ApprovalInboxBoqItem).nullable(),
 });
 export type ApprovalInboxResponse = z.infer<typeof ApprovalInboxResponse>;

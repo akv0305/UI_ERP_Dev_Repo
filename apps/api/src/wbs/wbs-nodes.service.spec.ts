@@ -411,3 +411,48 @@ describe('WbsNodesService.projectOptions', () => {
     );
   });
 });
+
+describe('WbsNodesService BoQ in-use checks (PD-057 W-3)', () => {
+  const IN_USE = { where: expect.objectContaining({ boqLines: expect.anything() }) };
+
+  /** No active children; `used` elements have lines of a revision that is not superseded. */
+  function withLines() {
+    const context = setup();
+    context.tx.wbsNode.count.mockImplementation(async (args: unknown) =>
+      'boqLines' in (args as { where: object }).where ? 1 : 0,
+    );
+
+    return context;
+  }
+
+  it('refuses to deactivate an element with BoQ lines', async () => {
+    const { tx, recorder, service } = withLines();
+    tx.wbsNode.findFirst.mockResolvedValue(nodeRow());
+
+    await expect(codeOf(service.deactivate(PROJECT, NODE_ID, ACTOR, globalAccess()))).resolves.toBe(
+      'WBS_IN_USE',
+    );
+    expect(tx.wbsNode.count).toHaveBeenLastCalledWith(IN_USE);
+    expect(recorder.committed).toEqual([]);
+  });
+
+  it('refuses a child under an element with BoQ lines', async () => {
+    const { tx, service } = withLines();
+    tx.wbsNode.findFirst.mockResolvedValueOnce(nodeRow({ id: PARENT_ID }));
+
+    await expect(
+      codeOf(service.add(PROJECT, newNode({ parentId: PARENT_ID }), ACTOR, globalAccess())),
+    ).resolves.toBe('WBS_IN_USE');
+  });
+
+  it('refuses to reactivate a child once the parent has BoQ lines', async () => {
+    const { tx, service } = withLines();
+    tx.wbsNode.findFirst
+      .mockResolvedValueOnce(nodeRow({ parentId: PARENT_ID, level: 2, isActive: false }))
+      .mockResolvedValueOnce(nodeRow({ id: PARENT_ID }));
+
+    await expect(codeOf(service.reactivate(PROJECT, NODE_ID, ACTOR, globalAccess()))).resolves.toBe(
+      'WBS_IN_USE',
+    );
+  });
+});

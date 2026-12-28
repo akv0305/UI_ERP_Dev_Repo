@@ -129,6 +129,12 @@ describe('buildPermissionGroups', () => {
         approve: null,
       },
       {
+        labelKey: 'boq',
+        view: 'planning.boq.view',
+        manage: 'planning.boq.manage',
+        approve: null,
+      },
+      {
         labelKey: 'wbsTemplates',
         view: 'planning.wbsTemplates.view',
         manage: 'planning.wbsTemplates.manage',

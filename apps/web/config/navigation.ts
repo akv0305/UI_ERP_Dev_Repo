@@ -1,6 +1,7 @@
 import {
   Activity,
   Boxes,
+  Calculator,
   Briefcase,
   Building2,
   ClipboardList,
@@ -135,6 +136,12 @@ export const navigation: NavigationGroup[] = [
         href: '/planning/wbs',
         icon: Network,
         permission: 'planning.wbs.view',
+      },
+      {
+        labelKey: 'boq',
+        href: '/planning/boq',
+        icon: Calculator,
+        permission: 'planning.boq.view',
       },
       {
         labelKey: 'wbsTemplates',
