@@ -51,6 +51,7 @@ export const terminology = {
     rejectedMaterialReturns: 'Rejected Material Returns',
     planning: 'Planning',
     wbs: 'WBS',
+    wbsTemplates: 'WBS Templates',
     masters: 'Masters',
     companies: 'Companies',
     projects: 'Projects',
@@ -331,6 +332,8 @@ export const terminology = {
       Comparison: 'Comparison',
       PurchaseOrder: 'Purchase order',
       ApprovalWorkflow: 'Approval workflow',
+      WbsTemplate: 'WBS template',
+      WbsNode: 'WBS element',
     },
     fields: {
       username: 'Username',

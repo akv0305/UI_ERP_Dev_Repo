@@ -1,4 +1,4 @@
-# REGISTER — next free: PD-057 · CQ-133 · OQ-166 · PDEF-049 · CR-003
+# REGISTER — next free: PD-058 · CQ-134 · OQ-175 · PDEF-050 · CR-003
 
 ## Decisions
 
@@ -60,6 +60,7 @@
 | PD-054 | Approval workflows (G-12): Administration → Approval Workflows (administration.approvalWorkflows.manage, GLOBAL); per document type (PO first); ordered levels = role + "applies when value above" (L1 PM ₹0, L2 VP ₹2,00,000, L3 ED ₹10,00,000, L4 FD ₹25,00,000, L5 MD ₹50,00,000); cumulative strictly sequential (PD-008 corrected); level 1 always applies, amounts non-decreasing, each role once; versioned, in-flight POs keep their route. Route levels fixed at Submit; approver per level resolved when the PO reaches it (PD-037 findUsersWithRoleCovering): one holder = shown read-only, several = the submitter/previous approver picks one; maker picks only the next level. Route panel shows done/current/later levels with names or warnings. OQ-98 b: maker holding level-1 role = level 1 approved at Submit (≤₹2L → Approved). OQ-94 c / OQ-100 b: same person on several levels (adjacent or not) approves once, other levels "same approver". Maker never approves above level 1 (OQ-95). Reject → remarks → back to maker, route restarts. No active holder / chosen approver deactivated or role removed → level On hold, in-app notification to maker + admins; one new holder = auto-assigned, several = admin picks; admin "Route to higher level" (ED/FD/MD, reason required). Revisions start a new route (OQ-74). In-app only (PD-020, PD-023); full audit | APPROVED — DONE 16-11-2026: matrix screens, route on Submit, approve/reject, on hold, admin reassign/route-higher, notifications (bell) and Home "Waiting for my approval"; merged to main after browser test. Delegation ON HOLD (OQ-97) |
 | PD-055 | G-12 data model: approval_workflows (versioned, one current per document type + company, null company = all, NULLS NOT DISTINCT), approval_workflow_levels (role, "above" amount, maker tick level 1 only), approval_steps (route per PO per submit cycle; Waiting/Pending/On hold/Approved/Rejected/Closed; decision Approved/Same approver/Maker submit/Rejected; admin route-to-higher role + reason; one open step per PO), approval_delegations, notifications (in-app; text from terminology); PO statuses + Approved/Rejected/Superseded (Submitted = pending approval), approvalWorkflowId, approvalCycle, approvedAt, supersededAt; permission administration.approvalMatrix.manage (existing Approval matrix screen, replaces "approvalWorkflows" in PD-054); two migrations (enum values, then CHECKs) | APPROVED — batch 1 afbc609 (CI #98); 2a f2be738 (CI #99, migration po_status_checks); 2b f196609 (CI #100, migration approval_amount_basis, route/approve/reject) ; PDEF-045/046 fix f382bba (CI #101) ; delegation (2c-2) ON HOLD 10-11-2026 — approval_delegations table kept unused, no API/screens |
 | PD-056 | Employee Master (G-14), HR menu: Employees + Designations. Employee No. EMP-000001 (system, no gaps, immutable) + Employee Code (client, mandatory, unique across companies ignoring case/spaces, editable with remarks + audit; linked username renamed in same save). Mandatory now: Company (list; auto if one, else first by code, fixed after create), Employee Code, Full name. Optional: designation, work location (HO / Project + optional Site), DOJ, DOL, official email (unique, must match company email domain when set), mobile. Status Left from leaving date; sign-in refused once DOL ≤ today IST. Deactivate only for mistakes; no hard deletes; full audit. Create user from employee (username = code, temp password, forced change). Excel import with optional user creation (one common temp password). Designations DSG-0001, shared, manage GLOBAL only. Child tables (personal, address, statutory, bank, professional, pay) later; employee approval later | APPROVED — batch 1 6526004 (CI #111); 2a d566ad2 (CI #112) ; 2b c6bd35f (CI #114); 2c fba3b57 (CI #115); 3a b71fe9e (CI #116); 3b 03d7dac (CI #117); 4a-1 f0aeba3 (CI #118)…18686bf (CI #119); 4b-1 7227921 (CI #120); 4b-2 1d9b68f (CI #121) — Users screen lock for linked users; 4c-1 import contract 9a3f9cb (CI #123); 4c-2a 0600435 (CI #125); 4c-2b e3f62f9 (CI #126) — Employee import API complete; 4d 7919539 (CI #127) — Employee import screen, browser tested by owner |
+| PD-057 | G-15 WBS & material BoQ — design docs/G-15-WBS-BOQ.md (OQ-166..OQ-173) | APPROVED |
 
 
 ## Owner questions
@@ -224,6 +225,15 @@
 | OQ-163 | Import: placeholder or several addresses in Email IDs | CLOSED 03-12-2026 — owner option A: NA, N/A, "-", "--" (case ignored) = blank, so no email and no email checks; a cell with several addresses = red EMAIL_INVALID, fixed in the grid |
 | OQ-164 | Import: two-digit year and month-name details | CLOSED 03-12-2026 — owner: a two-digit year (could be 19yy or 20yy) is red (DATE_OF_JOINING_INVALID), never guessed, the user corrects it in the grid; month names (from the recommendation): English, first three letters up to the full name, case ignored ("Sept" accepted), day always first, year always four digits |
 | OQ-165 | Import: implausible DOJ years | CLOSED 03-12-2026 — owner: refuse only year 0000 (the database cannot store it) for now; no other year limits; revisit if real files show typos such as 0022 or 2202 |
+| OQ-166 | W-1: what is the BoQ? | CLOSED 28-12-2026 — (a) MATERIAL budget: Item Master items with qty + rate on WBS leaf nodes; client contract BoQ / rate analysis / RA billing = later phase |
+| OQ-167 | W-2: where does a project WBS come from? | CLOSED 28-12-2026 — (a) WBS Template library shared by all companies (WBT-0001, gapless); copied to a project only while it has no WBS nodes; project edits never change the template |
+| OQ-168 | W-3: WBS depth, leaf and deactivation rules | CLOSED 28-12-2026 — (a) max 4 levels, level derived from parent; BoQ lines only on leaf nodes (active, no active children); no child under a node with BoQ lines; no deletes; deactivate refused while active children exist (later also while BoQ / open indent / PO lines use it); reactivate refused while parent inactive |
+| OQ-169 | W-4: does the budget block documents? | CLOSED 28-12-2026 — (b) WARNING only, never blocks |
+| OQ-170 | W-5: BoQ approval and revisions | CLOSED 28-12-2026 — existing approval ladder by BoQ value (one level = single approval); latest APPROVED counts; a new revision replaces it only when approved; old becomes SUPERSEDED |
+| OQ-171 | W-6: when is a WBS element required on documents? | CLOSED 28-12-2026 — once the project has an APPROVED BoQ, every new/edited indent line and direct-PO line needs a WBS leaf; enquiry / comparison / comparison-PO lines inherit from the indent line; existing documents untouched |
+| OQ-172 | W-7: errors in the client WBS file | CLOSED 28-12-2026 — RED in import (e.g. parent "UIEPL-INFRA" that does not exist); fixable in the file or in the import grid, then "Check again" |
+| OQ-173 | W-8: Account Head, Cost Type, Statutory Classification | CLOSED 28-12-2026 — optional free text, max 200 |
+| OQ-174 | Hosting of the demo (web and API) | CLOSED 28-12-2026 — web + API as two Hostinger Node.js apps deployed from main (api type Other, entry apps/api/dist/main.js; web type Next.js); DB Neon |
 
 
 ## Client questions
@@ -264,6 +274,7 @@ CQ-01..CQ-78 drafted in chat; to be consolidated into docs/CLIENT-QUESTIONS.md.
 | CQ-130 | Same bands for every company / SPV / JV and every project? | OPEN — client (default: yes, per-company override possible) |
 | CQ-131 | Reminder / escalation if an approver does not act within N days? Who covers approvers on leave? | OPEN — client (default: reminder on Home only, delegation by approver) |
 | CQ-132 | Employee codes for the directors (missing in the staff sample). Employee Code is now mandatory (OQ-139), so import skips rows without one | OPEN |
+| CQ-133 | Client BoQ sample / headings for BoQ import (prompt 4 uses the proposed headings until received) | OPEN |
 
 
 ## Defects
@@ -311,6 +322,7 @@ CQ-01..CQ-78 drafted in chat; to be consolidated into docs/CLIENT-QUESTIONS.md.
 | PDEF-046 | LIVE_PURCHASE_ORDER_STATUSES listed only Draft/Submitted; DB index purchase_orders_one_live_per_comparison_vendor counts every status except Cancelled (OQ-83). Unused, corrected to match | FIXED — f382bba (CI #101) |
 | PDEF-047 | 3c-1 spec imported describe/it/expect from @jest/globals and typed jest.fn<T>(); repo pattern imports only jest and uses untyped jest.fn() + mockResolvedValue | FIXED in 3c-1 before commit; rule: read an existing spec before writing a new one |
 | PDEF-048 | Staff list (employee personal data) still in public repo history after 5348065 removed it (DPDP Act 2023, cf. PDEF-040) | ON HOLD — owner 16-11-2026; no more personal data to be committed |
+| PDEF-049 | Web build on Hostinger needed webpack instead of the default Next.js builder | FIXED — d3b1d73 (`next build --webpack`) |
 
 
 ## Change requests

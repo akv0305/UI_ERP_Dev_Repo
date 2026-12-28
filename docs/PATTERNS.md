@@ -24,3 +24,4 @@
 | Spec | apps/api/src/hr/employees.service.spec.ts + masters/test-harness.ts (PDEF-047) |
 | Spec, import service | apps/api/src/items/import/item-import.service.spec.ts; apps/api/src/hr/import/employee-import.service.spec.ts |
 | Module wiring | apps/api/src/hr/hr.module.ts |
+| Tree master (parent/children), copy from template | apps/api/src/wbs/ (wbs-nodes.service.ts + spec, inTreeOrder in wbs.mapper.ts) |

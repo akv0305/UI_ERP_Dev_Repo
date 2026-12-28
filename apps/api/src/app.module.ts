@@ -22,6 +22,7 @@ import { SitesModule } from './sites/sites.module';
 import { StatesModule } from './states/states.module';
 import { UsersModule } from './users/users.module';
 import { VendorsModule } from './vendors/vendors.module';
+import { WbsModule } from './wbs/wbs.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { VendorsModule } from './vendors/vendors.module';
     PurchaseOrdersModule,
     ApprovalWorkflowsModule,
     NotificationsModule,
+    WbsModule,
   ],
 })
 export class AppModule {}

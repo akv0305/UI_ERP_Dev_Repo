@@ -18,7 +18,7 @@ Not in dev: Redis, worker, Docker, Nginx, file storage, email (PD-018, PD-020).
 Local: Windows 10, Node 22.23.3, pnpm 12.9.1, PowerShell (execution policy RemoteSigned), VS Code.
 Repo folder = the one Genspark used. web :3000, api :3001. No Docker.
 Secrets only in apps/api/.env (git-ignored). Never commit or paste connection strings.
-Dev: web → Netlify · api → Hostinger Node.js app · DB → Neon.
+Demo: web + api → two Hostinger Node.js apps (deploy from main; api app type Other, entry apps/api/dist/main.js; web app type Next.js) · DB → Neon.
 Prod: one VM (private repo).
 Browser always calls /api/* on the web origin; Next.js rewrites forward to API_BASE_URL.
 
@@ -56,6 +56,7 @@ Every item, screen and action is shown only with its permission code.
 5. Green + browser test OK → commit, push dev/G-xx, send SHA + CI # → Claude reviews at
    raw.githubusercontent.com/akv0305/UI_ERP_Dev_Repo/<sha>/<path> → next batch.
 6. Group done → git merge --ff-only into main, push. One batch at a time.
+From G-15: code by GenCode on dev/G-15 per docs/G-15-WBS-BOQ.md prompts; owner runs migrate/typecheck/lint/test/browser test and CI before the next prompt.
 Long files: if Claude cannot read a whole file, it asks the owner for the needed sections (Select-String output) instead of guessing.
 
 ## On hold

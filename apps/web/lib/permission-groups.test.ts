@@ -118,6 +118,25 @@ describe('buildPermissionGroups', () => {
     ]);
   });
 
+  it('adds manage only for planning screens', () => {
+    const planning = groups.find((group) => group.labelKey === 'planning');
+
+    expect(planning?.rows).toEqual([
+      {
+        labelKey: 'wbs',
+        view: 'planning.wbs.view',
+        manage: 'planning.wbs.manage',
+        approve: null,
+      },
+      {
+        labelKey: 'wbsTemplates',
+        view: 'planning.wbsTemplates.view',
+        manage: 'planning.wbsTemplates.manage',
+        approve: null,
+      },
+    ]);
+  });
+
   it('leaves manage and approve empty for screens without them', () => {
     const stores = groups.find((group) => group.labelKey === 'stores');
     const receipts = stores?.rows.find((row) => row.labelKey === 'goodsReceipts');

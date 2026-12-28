@@ -11,6 +11,8 @@ import {
   formatMasterCode,
   VENDOR_CODE_DIGITS,
   VENDOR_CODE_PREFIX,
+  WBS_TEMPLATE_CODE_DIGITS,
+  WBS_TEMPLATE_CODE_PREFIX,
 } from '@uie/contracts';
 
 /** One gap-free code series (PD-041): next code = highest saved number + 1. */
@@ -59,6 +61,13 @@ export const EMPLOYEE_SERIES: CodeSeries = {
   column: 'employeeNo',
   prefix: EMPLOYEE_NO_PREFIX,
   digits: EMPLOYEE_NO_DIGITS,
+};
+
+export const WBS_TEMPLATE_SERIES: CodeSeries = {
+  lockKey: 50_006,
+  table: 'wbs_templates',
+  prefix: WBS_TEMPLATE_CODE_PREFIX,
+  digits: WBS_TEMPLATE_CODE_DIGITS,
 };
 
 /** The part of a Prisma transaction client the code series needs. */

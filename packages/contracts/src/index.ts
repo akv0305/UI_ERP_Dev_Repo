@@ -48,3 +48,5 @@ export * from './notifications';
 export * from './hr';
 
 export * from './employee-import';
+
+export * from './wbs';

@@ -21,6 +21,7 @@ export const GLOBAL_ONLY_PERMISSIONS = [
   'masters.vendors.manage',
   'masters.vendors.approve',
   'hr.designations.manage',
+  'planning.wbsTemplates.manage',
 ] as const satisfies readonly Permission[];
 
 /** True for administration.* and the GLOBAL_ONLY_PERMISSIONS. */

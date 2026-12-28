@@ -1,0 +1,143 @@
+# G-15 — WBS & material BoQ (PD-057)
+
+Branch dev/G-15. Owner answers W-1..W-8 = OQ-166..OQ-173 in docs/REGISTER.md.
+
+## Goal
+A WBS per project (copied from a shared template library or built by hand), a material budget (BoQ) on its
+leaf elements, the WBS element carried on indent and purchase order lines, and a computed Planning view.
+
+## Decisions
+| # | OQ | Decision |
+| --- | --- | --- |
+| W-1 (a) | OQ-166 | BoQ = MATERIAL budget: Item Master items with qty + rate on WBS leaf nodes. Client contract BoQ / rate analysis / RA billing = later phase (out of scope). |
+| W-2 (a) | OQ-167 | WBS Template library shared by all companies (code WBT-0001, gapless). A project's WBS is copied from a template, only while the project has no WBS nodes. Editing the project WBS never changes the template. |
+| W-3 (a) | OQ-168 | Max 4 levels, level derived from parent (level 1 has no parent). BoQ lines only on leaf nodes (active, no active children). Cannot add a child under a node that has BoQ lines. No deletes; deactivate refused while active children exist (and later while BoQ / open indent / PO lines use it); reactivate refused while parent inactive. |
+| W-4 (b) | OQ-169 | Budget check = WARNING only, never blocks. |
+| W-5 | OQ-170 | BoQ approval through the existing approval ladder by BoQ value (Approval Workflows); a ladder with one level = single approval. Revisions: latest APPROVED counts; a new revision replaces it only when approved; old APPROVED becomes SUPERSEDED. |
+| W-6 | OQ-171 | Once a project has an APPROVED BoQ, every new/edited indent line and direct-PO line needs a WBS leaf; enquiry/comparison/comparison-PO lines inherit from the indent line. Existing documents untouched. |
+| W-7 | OQ-172 | Client file errors (e.g. parent "UIEPL-INFRA" that does not exist) are RED in import; fixable in the file or in the import grid then "Check again". |
+| W-8 | OQ-173 | Account Head / Ledger Group, Cost Type Category, Indian Statutory / Schedule Classification = optional free text (max 200). |
+
+## WBS
+- WbsTemplate: code WBT-0001 (advisory lock 50_006), name (max 120), active flag. Managed only by GLOBAL assignments.
+- WbsNode: belongs to a template OR a project; code (max 40, unique per template/project ignoring case),
+  name (max 200), level 1-4, accountHead / costType / classification (W-8), sortOrder, active flag.
+- Code format: trimmed and uppercased; letters, digits and / . _ - ; no spaces (`WBS_CODE_PATTERN`).
+- Code, parent and level never change after create.
+- API (`apps/api/src/wbs/`):
+  - `/api/wbs-templates` list, get, create, update, `:id/deactivate`, `:id/reactivate`.
+  - `/api/wbs-templates/:id/nodes` GET tree, POST; `/:nodeId` PATCH, `/:nodeId/deactivate`, `/:nodeId/reactivate`.
+  - `/api/projects/:projectId/wbs` GET tree; `/nodes` and `/nodes/:nodeId...` as above; `/copy-template` POST.
+- Tree response: FLAT list in display order (depth first, siblings by sortOrder then code) with `level` and
+  `parentId`, plus `canManage`. Flat rows suit the existing table screens.
+- Copy: ACTIVE template nodes only, hierarchy kept (a node under an inactive parent is not copied), one
+  transaction, one audit row per node (`copiedFromTemplate`). Needs planning.wbs.manage on the project and
+  planning.wbsTemplates.view.
+- Error codes: DUPLICATE_CODE, CODE_IMMUTABLE, HAS_ACTIVE_CHILDREN, PARENT_INACTIVE, INVALID_WBS_PARENT,
+  WBS_MAX_LEVEL, WBS_NOT_EMPTY (`WBS_ERROR_CODES`).
+- Writes to one tree are serialised by an advisory lock on the template/project id.
+- In-use checks are marked `// G-15 prompt 3/5: in-use check` in `wbs-nodes.service.ts`.
+
+## BoQ
+- Material budget lines (item, quantity Decimal(18,3), rate Decimal(18,4), remarks) on WBS leaf nodes (W-1, W-3).
+- Line amount rounded half-up to paisa, then summed; arithmetic server-side (PD-006).
+- Approval by BoQ value through Approval Workflows; revisions and SUPERSEDED as in W-5.
+
+## Links to existing modules
+- Indent lines and direct-PO lines carry the WBS leaf once the project has an APPROVED BoQ (W-6).
+- Enquiry, comparison and comparison-PO lines inherit it from the indent line.
+- Budget check warns only (W-4).
+- Planning view (PD-005): computed from documents, nothing stored.
+
+## Imports
+- WBS import headings: ERP WBS Code | Parent WBS Code | WBS Level | Element Name / Execution Description |
+  Account Head / Ledger Group | Cost Type Category | Indian Statutory / Schedule Classification.
+  Parent blank or "None" = level 1. File errors are RED, fixable in the file or the grid + "Check again" (W-7).
+- BoQ import headings (proposed, CQ-133): WBS Code | Item Code | Quantity | Rate | Remarks.
+
+## Permissions
+| Code | Scope |
+| --- | --- |
+| planning.wbs.view / planning.wbs.manage | project scope (GLOBAL / COMPANY / PROJECT); out of scope = 404, view only = 403 |
+| planning.wbsTemplates.view | an assignment at any scope |
+| planning.wbsTemplates.manage | GLOBAL only (`GLOBAL_ONLY_PERMISSIONS`) |
+
+## Prompt plan
+Breakdown of 2, 3, 5 and 6 is proposed; each prompt's own text is binding.
+- [x] 1. Design docs; WBS schema, contracts, permissions, API (no screens)
+- [ ] 2. WBS and WBS Template screens; WBS import
+- [ ] 3. BoQ backend: schema, revisions, approval ladder, in-use checks
+- [ ] 4. BoQ screens and BoQ import
+- [ ] 5. WBS on indent / direct-PO lines, budget warning, remaining in-use checks
+- [ ] 6. Planning view (PD-005)
+
+## Existing patterns
+Read on dev/G-15 before prompt 1 (at d3b1d73).
+
+### Screens (apps/web/app/(app)/)
+- List: `hr/designations/page.tsx` (container: `getCurrentPermissions`, `apiGet`), `designations-list-client.tsx`
+  (`PageHeader`, `FilterBar`, `DataTable`, `useMasterList` and `StatusToggle` from `masters/_components/`).
+- Dialog: `hr/designations/designation-dialog.tsx` (`Dialog` + `FormLayout`, `apiRequest`, `messageForApiError`).
+- Form / new / detail: `hr/employees/employee-form.tsx`, `new/page.tsx`, `[id]/page.tsx`, `[id]/employee-actions.tsx`.
+- Wording: `apps/web/config/terminology.ts`. Gating: `apps/web/lib/auth/permissions.ts`, `require-permission.ts`.
+
+### API (apps/api/src/)
+- `hr/designations.controller.ts`, `.service.ts`, `.mapper.ts`, `.service.spec.ts`, `designation-access.ts`,
+  `hr/employees.service.ts`, `hr/hr-errors.ts`, `hr/hr.module.ts`; `common/errors/api-error.ts`.
+- Scope: `masters/scope.ts` (`assertVisible`, `assertManageable`), `access/access-context.ts`.
+- Audit: `audit/audit.service.ts` (`record`, `recordMany`). Specs: `masters/test-harness.ts`.
+- Codes: `masters/code-series.ts` (`CodeSeries`, `lockSeries`, `nextNumber`, `nextCode`; lock keys 50_001..50_006).
+- Document numbers: `documents/document-number.ts` (`takeNextNumber`, table document_series, enum `DocumentType`).
+
+### Imports
+- Items: `items/import/` (`xlsx-reader`, `import-sheet`, `import-matching`, `item-import.service/controller`):
+  POST `items/import/preview`, `items/import/check`, `items/import`. Contract `item-import.ts`. Screen
+  `masters/items/import/item-import-client.tsx`.
+- Employees: `hr/import/` (`employee-import-sheet/-matching/-dates/-errors`, service, controller), same three
+  endpoints under `employees/import`. Contract `employee-import.ts`. Screen `hr/employees/import/employee-import-client.tsx`.
+- Limits 5 MB / 2,000 rows. Preview reads the file; check re-sends the grid as JSON; commit re-checks inside the
+  transaction; ERROR rows are skipped, WARNING rows import.
+
+### Approval engine (prompt 3)
+- `purchase-order-approvals/approval-route.ts` (pure): `routeAmount`, `applicableLevels`, `candidatesFor`,
+  `noApproverProblem`, `advance`, `planSubmit`, `reconcileStep`.
+- `purchase-order-approvals.service.ts`: `planSubmit`, `writeSubmit`, `planApprove`, `writeApprove`, `planReject`,
+  `writeReject`, `closeOpenSteps`, `isOnRoute`, `route`, `planReassign`, `planRouteHigher`, `writeReassign`,
+  `reconcileOpenSteps` (also called from users, roles and employees services).
+- `approval-workflows/` (matrix API, permissions administration.approvalMatrix.view / .manage).
+- schema.prisma: `enum ApprovalDocumentType { PURCHASE_ORDER }`; `ApprovalWorkflow.documentType` of that enum;
+  contract `APPROVAL_DOCUMENT_TYPES` in `approval-workflows.ts`.
+- `ApprovalStep.purchaseOrderId` is NOT NULL with FK to PurchaseOrder; `@@unique([purchaseOrderId, cycleNo, levelNo])`;
+  partial unique index `approval_steps_one_open_per_po` (PENDING / ON_HOLD), migration 20261105141750.
+- PO side: `PurchaseOrder.approvalWorkflowId`, `approvalCycle`, `approvalSteps`.
+- For BoQ, PO-specific today: the enum, `ApprovalStep.purchaseOrderId` and its indexes, `Notification.purchaseOrderId`,
+  PO-named `NotificationKind` values, `ApprovalSubject`, the service's `documentType: 'PURCHASE_ORDER'` filter,
+  the inbox and notification queries, and contract `ApprovalInboxItem.purchaseOrder`.
+
+### Notifications and "awaiting me"
+- `notifications/notifications.controller.ts`: GET `notifications`, GET `notifications/unread-count`, POST
+  `notifications/read-all`, POST `notifications/:id/read`; GET `approvals/awaiting-me`
+  (`approval-inbox.service.ts`, `notifications.service.ts`).
+- `Notification`: userId, kind, purchaseOrderId?, approvalStepId?, createdAt, readAt?.
+- Web: `components/shell/notification-bell.tsx`, `lib/notification-text.ts`, `app/(app)/home/page.tsx`,
+  `purchase/purchase-orders/[id]/approval-route-section.tsx`.
+
+### Navigation and permission groups
+- `apps/web/config/navigation.ts` group `planning`: `wbs` (/planning/wbs, planning.wbs.view), `wbsTemplates`
+  (/planning/wbs-templates, planning.wbsTemplates.view). Both pages are `PendingScreen` placeholders.
+- `apps/web/lib/permission-groups.ts` builds rows from navigation (`<screen>.view/.manage/.approve`);
+  `permission-groups.test.ts` requires every code in `ALL_PERMISSIONS` exactly once.
+
+### Document line links (prompt 5)
+- `EnquiryLine.indentLineId` -> IndentLine.
+- `QuotationLine.enquiryLineId` -> EnquiryLine.
+- `ComparisonLine.enquiryLineId` -> EnquiryLine; `ComparisonLine.quotationLineId?` -> QuotationLine.
+- `PurchaseOrderLine.comparisonLineId?` -> ComparisonLine. Chain: PO line -> comparisonLine -> enquiryLine -> indentLine.
+- Direct PO (`PurchaseOrder.source = DIRECT`): `comparisonLineId` is null, no indent link, only `itemId`.
+
+## Deviations
+Prompt 1:
+- Added beyond the design: no new or reactivated element, and no copy, when the project or template is inactive
+  (PARENT_INACTIVE, as PD-034). A template is deactivated as a whole; its elements are not touched.
+- Second menu entry "WBS Templates" with a placeholder page: needed because permission rows come from navigation.
+- Screen wording for the new error codes and audit field names is left to prompt 2.
