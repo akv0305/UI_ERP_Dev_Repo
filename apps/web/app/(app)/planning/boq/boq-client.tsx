@@ -98,6 +98,11 @@ export function BoqClient({
         subtitle={t.subtitle}
         actions={
           <>
+            {editable ? (
+              <Button asChild variant="outline">
+                <Link href={`/planning/boq/lines?projectId=${projectId}`}>{t.entryOpen}</Link>
+              </Button>
+            ) : null}
             {canImport ? (
               <Button asChild variant="outline">
                 <Link href={`/planning/boq/import?projectId=${projectId}`}>

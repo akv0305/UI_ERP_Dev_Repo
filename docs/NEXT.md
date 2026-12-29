@@ -1,4 +1,5 @@
 # NEXT
+BoQ table entry (OQ-179) <commit>: /planning/boq/lines — browser test with the G-15 list
 dev/G-15 complete (PD-057, design docs/G-15-WBS-BOQ.md): p1 e949e3e, p2 53d0646, p3 1854bbf, p4 0503c80, p5 927afbb, p6 <this commit> (WBS Progress view, PD-005; PDEF-050).
 Decisions: PD-057, OQ-166..OQ-174. Open: OQ-175..OQ-178, CQ-133 (BoQ import headings). Next free: PD-058 · CQ-134 · OQ-179 · PDEF-051 · CR-003.
 Owner test on dev DB first: pnpm --filter @uie/api exec prisma migrate dev (applies g15_wbs, g15_boq, g15_wbs_links; must not create a new migration). Tick planning / BoQ permissions on non-Administrator roles. Create a BoQ workflow on Approval matrix before BoQ submit.

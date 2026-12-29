@@ -242,3 +242,4 @@ Prompt 6:
   the Roles screen (PDEF-050). navigation.test.ts expects 2 Planning items for planning.wbs.view.
 - The spec covers the arithmetic only, not the service roll-up or access checks.
 - Built by GenCode (P6a API, P6b screen) without checks; typecheck / test fixes and docs done by hand.
+After prompt 6 (owner request, OQ-179): table entry of BoQ lines at /planning/boq/lines (boq-lines-entry-client.tsx); web only, reuses BoqItemPicker and the line API; blank rows ignored; all rows validated before any is saved; rows the API refuses stay with their error.
