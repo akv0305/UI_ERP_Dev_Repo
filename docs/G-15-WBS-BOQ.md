@@ -104,7 +104,7 @@ Breakdown of 2, 3, 5 and 6 is proposed; each prompt's own text is binding.
 - [x] 3. BoQ backend: schema, revisions, approval ladder, in-use checks
 - [x] 4. BoQ screens and BoQ import
 - [x] 5. WBS on indent / direct-PO lines, budget warning, remaining in-use checks
-- [ ] 6. Planning view (PD-005)
+- [x] 6. Planning view (PD-005)
 
 ## Existing patterns
 Read on dev/G-15 before prompt 1 (at d3b1d73).
@@ -227,3 +227,18 @@ Prompt 5:
 - A comparison PO takes the element from the indent line as it is at each save; it may be empty when the
   indent was raised before the BoQ was approved, and is then not refused.
 - Wording is one `lineWbs` block used by both forms. There were no indent / PO service specs: added.
+
+Prompt 6:
+- API GET `projects/:projectId/wbs/progress` (planning.wbs.view, read-only); contract `wbs-progress.ts`;
+  arithmetic `apps/api/src/wbs/wbs-progress.ts`, service `wbs-progress.service.ts`. Nothing stored (PD-005).
+- Screen `/planning/wbs-progress` (menu Planning → WBS Progress, permission planning.wbs.view).
+- Elements roll up AMOUNTS only (BoQ, ordered, balance, % ordered by amount): items under an element have
+  different units. Quantities (BoQ, indented, ordered, balance, % ordered by quantity) are shown per element × item.
+- Balance = BoQ − ordered (budgetStatusOf with amount '0'). Ordered = APPROVED POs, before GST, after discount.
+  Indented = indents not CANCELLED (same rule as the budget warning, prompt 5).
+- Received / Issued show "—" until Stores is built.
+- `budgetStatusOf` (contract budget.ts) now takes the figures without wbsNodeId / itemId; callers unchanged.
+- permission-groups.ts lists each permission once: WBS Progress reuses planning.wbs.view, so it has no row on
+  the Roles screen (PDEF-050). navigation.test.ts expects 2 Planning items for planning.wbs.view.
+- The spec covers the arithmetic only, not the service roll-up or access checks.
+- Built by GenCode (P6a API, P6b screen) without checks; typecheck / test fixes and docs done by hand.

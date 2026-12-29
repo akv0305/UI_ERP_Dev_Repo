@@ -50,6 +50,7 @@ export * from './hr';
 export * from './employee-import';
 
 export * from './wbs';
+export * from './wbs-progress';
 
 export * from './wbs-import';
 

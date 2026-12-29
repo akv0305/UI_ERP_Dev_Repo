@@ -153,7 +153,7 @@ export function budgetLineOf(
  * the approved BoQ has a budget of 0. `amount` null = indent line.
  */
 export function budgetStatusOf(
-  figures: BudgetFigures,
+  figures: Omit<BudgetFigures, 'wbsNodeId' | 'itemId'>,
   quantity: string,
   amount: string | null,
 ): BudgetStatus {

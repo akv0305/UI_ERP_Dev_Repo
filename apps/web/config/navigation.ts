@@ -2,6 +2,7 @@ import {
   Activity,
   Boxes,
   Calculator,
+  ChartColumn,
   Briefcase,
   Building2,
   ClipboardList,
@@ -135,6 +136,12 @@ export const navigation: NavigationGroup[] = [
         labelKey: 'wbs',
         href: '/planning/wbs',
         icon: Network,
+        permission: 'planning.wbs.view',
+      },
+      {
+        labelKey: 'wbsProgress',
+        href: '/planning/wbs-progress',
+        icon: ChartColumn,
         permission: 'planning.wbs.view',
       },
       {

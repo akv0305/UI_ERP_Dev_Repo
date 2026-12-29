@@ -33,7 +33,7 @@ describe('navigation', () => {
 
     expect(groups).toHaveLength(1);
     expect(groups[0]?.labelKey).toBe('planning');
-    expect(groups[0]?.items).toHaveLength(1);
+    expect(groups[0]?.items).toHaveLength(2);
   });
 
   it('hides every permissioned item when no permissions are held', () => {

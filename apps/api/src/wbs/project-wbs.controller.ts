@@ -15,6 +15,7 @@ import {
   CreateWbsNodeRequest,
   UpdateWbsNodeRequest,
   type WbsNodeResponse,
+  type WbsProgressResponse,
   type WbsTreeResponse,
 } from '@uie/contracts';
 import type { Request } from 'express';
@@ -22,11 +23,24 @@ import { accessOf, actorIdOf } from '../auth/actor-id';
 import { RequirePermissions } from '../auth/auth.decorators';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { WbsNodesService } from './wbs-nodes.service';
+import { WbsProgressService } from './wbs-progress.service';
 
 /** The WBS of one project; the service checks the permission against that project. */
 @Controller('projects/:projectId/wbs')
 export class ProjectWbsController {
-  constructor(private readonly nodes: WbsNodesService) {}
+  constructor(
+    private readonly nodes: WbsNodesService,
+    private readonly progressView: WbsProgressService,
+  ) {}
+
+  @Get('progress')
+  @RequirePermissions('planning.wbs.view')
+  progress(
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Req() request: Request,
+  ): Promise<WbsProgressResponse> {
+    return this.progressView.progress(projectId, accessOf(request));
+  }
 
   @Get()
   @RequirePermissions('planning.wbs.view')

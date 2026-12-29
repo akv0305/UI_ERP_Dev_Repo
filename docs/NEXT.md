@@ -1,9 +1,9 @@
 # NEXT
-dev/G-15, G-15 prompt 5 (PD-057, design docs/G-15-WBS-BOQ.md): WBS element on indent and PO lines (comparison PO inherits it from the indent line), BoQ budget warnings, WBS in-use check. Migration 20261228120000_g15_wbs_links. Prompt 1 = e949e3e, 2 = 53d0646, 3 = 1854bbf, 4 = 0503c80.
-Decisions: PD-057, OQ-166..OQ-174. Next free: PD-058 · CQ-134 · OQ-175 · PDEF-050 · CR-003. Open: CQ-133 (BoQ import headings).
-Not built: Home "Waiting for my approval" shows no BoQ rows and a BoQ notification opens nothing (an approver opens Planning → BoQ and needs planning.boq.view).
-Unverified: migrations 20261228090000_g15_wbs, 20261228100000_g15_boq and 20261228120000_g15_wbs_links not run against any database; no browser or live API test; CI not run.
-Owner before the next prompt: migrate, typecheck, lint, test, browser test (indent create / edit / approve, direct PO, comparison PO, over-budget warning, WBS deactivate, BoQ), CI. The code needs the new migration before it runs.
-Next: G-15 prompt 6 (Planning view, PD-005).
+dev/G-15 complete (PD-057, design docs/G-15-WBS-BOQ.md): p1 e949e3e, p2 53d0646, p3 1854bbf, p4 0503c80, p5 927afbb, p6 <this commit> (WBS Progress view, PD-005; PDEF-050).
+Decisions: PD-057, OQ-166..OQ-174. Open: OQ-175..OQ-178, CQ-133 (BoQ import headings). Next free: PD-058 · CQ-134 · OQ-179 · PDEF-051 · CR-003.
+Owner test on dev DB first: pnpm --filter @uie/api exec prisma migrate dev (applies g15_wbs, g15_boq, g15_wbs_links; must not create a new migration). Tick planning / BoQ permissions on non-Administrator roles. Create a BoQ workflow on Approval matrix before BoQ submit.
+Browser test: WBS template + import; project WBS copy / add / deactivate; BoQ lines, import, submit, approve, reject, new revision; indent and direct / comparison PO with WBS + over-budget warning; WBS Progress. RETEST PO submit / approve / reject / on hold (PO approval service changed in p3, no spec).
+Not built: Home "Waiting for my approval" has no BoQ rows; a BoQ notification opens nothing (approver uses Planning → BoQ). Proposed as the first G-16 batch.
+Merge (after test): pnpm db:deploy on Neon PROD (DIRECT_URL + DATABASE_URL of prod, apps/api/.env renamed) BEFORE git merge --ff-only dev/G-15 into main; Hostinger redeploys. Rollback: tag pre-g15 / branch backup/main-before-g15.
 Carried over from G-14, not checked: batch 4e (employee import error wording); user audit snapshot keys of the employee import.
 On hold (do not touch): PO print (OQ-132), approval delegation (OQ-120/121), PDEF-048.

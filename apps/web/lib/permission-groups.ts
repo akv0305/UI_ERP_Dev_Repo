@@ -27,18 +27,36 @@ function findPermission(code: string): Permission | null {
  * `<screen>.approve` (when it exists) the approval one.
  */
 export function buildPermissionGroups(): PermissionGroup[] {
+  // A screen that reuses an earlier screen's permission (WBS Progress uses planning.wbs.view)
+  // gets no row of its own, so every permission is listed once on the Roles screen.
+  const seen = new Set<string>();
+
   return navigation.map((group) => ({
     labelKey: group.labelKey,
-    rows: group.items.map((item) => {
-      const view = item.permission === undefined ? null : findPermission(item.permission);
-      const base = item.permission?.replace(/\.view$/, '');
+    rows: group.items
+      .filter((item) => {
+        if (item.permission === undefined) {
+          return true;
+        }
 
-      return {
-        labelKey: item.labelKey,
-        view,
-        manage: base === undefined ? null : findPermission(`${base}.manage`),
-        approve: base === undefined ? null : findPermission(`${base}.approve`),
-      };
-    }),
+        if (seen.has(item.permission)) {
+          return false;
+        }
+
+        seen.add(item.permission);
+
+        return true;
+      })
+      .map((item) => {
+        const view = item.permission === undefined ? null : findPermission(item.permission);
+        const base = item.permission?.replace(/\.view$/, '');
+
+        return {
+          labelKey: item.labelKey,
+          view,
+          manage: base === undefined ? null : findPermission(`${base}.manage`),
+          approve: base === undefined ? null : findPermission(`${base}.approve`),
+        };
+      }),
   }));
 }
