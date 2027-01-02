@@ -360,6 +360,8 @@ CQ-01..CQ-78 drafted in chat; to be consolidated into docs/CLIENT-QUESTIONS.md.
 | G-11-3a | PO list + detail screens, status chip, PDEF-043 | DONE — 4a18d20, CI #93 |
 | G-11-3b | PO new/edit form (comparison + direct), chooser, live CGST/SGST/IGST preview, Edit button | DONE — b1b4f93, CI #94 |
 | G-11-3c-A | PO Submit / Cancel buttons; "Create PO: <vendor>" on finalised comparison | DONE — c2a96e4, CI #96; merged to main |
+| G-15 | e949e3e, 53d0646, 1854bbf, 0503c80, 927afbb, 92fdcb2, 804a684, 1db0dde (CI #138); migrations g15_wbs, g15_boq, g15_wbs_links applied to test Neon 02-01-2027; merged to main (fast-forward) |
+
 
 ## Build plan — G-12 (PD-054, PD-055)
 
