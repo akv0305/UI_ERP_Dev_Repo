@@ -365,6 +365,22 @@ export const terminology = {
     },
   },
   approvalMatrix: {
+    docSubtitle: 'Who approves each document, by value. Each document has its own ladder.',
+    docAddOverride: 'Add company override',
+    docSections: {
+      PURCHASE_ORDER: {
+        title: 'Purchase order approvals',
+        hint: 'Used when a purchase order is submitted for approval.',
+        setUp: 'Set up purchase order ladder',
+        empty: 'No purchase order approval ladder is set up yet.',
+      },
+      BOQ: {
+        title: 'BoQ approvals',
+        hint: 'Used when a BoQ revision is submitted for approval.',
+        setUp: 'Set up BoQ ladder',
+        empty: 'No BoQ approval ladder is set up yet.',
+      },
+    },
     subtitle:
       'Who approves each document, by value. Each save creates a new version; documents already submitted keep their route.',
     allCompanies: 'All companies',

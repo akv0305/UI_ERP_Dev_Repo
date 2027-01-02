@@ -82,7 +82,7 @@ export default async function EditApprovalWorkflowPage({
   const subtitle =
     workflow === undefined
       ? undefined
-      : `${scopeLabel(workflow.company)} · ${t.infoVersion} ${workflow.version}`;
+      : `${t.documentTypes[workflow.documentType]} · ${scopeLabel(workflow.company)} · ${t.infoVersion} ${workflow.version}`;
 
   return (
     <div className="flex flex-col gap-4">

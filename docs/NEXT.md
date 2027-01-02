@@ -8,3 +8,4 @@ Not built: Home "Waiting for my approval" has no BoQ rows; a BoQ notification op
 Merge (after test): pnpm db:deploy on Neon PROD (DIRECT_URL + DATABASE_URL of prod, apps/api/.env renamed) BEFORE git merge --ff-only dev/G-15 into main; Hostinger redeploys. Rollback: tag pre-g15 / branch backup/main-before-g15.
 Carried over from G-14, not checked: batch 4e (employee import error wording); user audit snapshot keys of the employee import.
 On hold (do not touch): PO print (OQ-132), approval delegation (OQ-120/121), PDEF-048.
+Approval Matrix page grouped by document type (PDEF-051)

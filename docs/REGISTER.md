@@ -328,6 +328,7 @@ CQ-01..CQ-78 drafted in chat; to be consolidated into docs/CLIENT-QUESTIONS.md.
 | PDEF-048 | Staff list (employee personal data) still in public repo history after 5348065 removed it (DPDP Act 2023, cf. PDEF-040) | ON HOLD — owner 16-11-2026; no more personal data to be committed |
 | PDEF-049 | Web build on Hostinger needed webpack instead of the default Next.js builder | FIXED — d3b1d73 (`next build --webpack`) |
 | PDEF-050 | Roles screen: WBS Progress reused planning.wbs.view, so planning.wbs.view / .manage were listed twice (permission-groups test failed 48 vs 50) | FIXED <today> — permission-groups.ts skips a screen whose permission an earlier screen already lists; G-15 p6 |
+| PDEF-051 |  "Approval Matrix screen did not separate PO and BoQ ladders (PO shown as the generic 'Approval Matrix', 'Set up BoQ' button in the page header) | FIXED: page grouped by document, buttons per section, edit subtitle names the document — web only, commit " |
 
 ## Change requests
 
